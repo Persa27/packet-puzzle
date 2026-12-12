@@ -1,0 +1,126 @@
+export type DeviceKind = 'pc' | 'server' | 'router' | 'switch' | 'internet' | 'camera';
+export type Protocol = 'icmp' | 'http' | 'https' | 'ftp' | 'ssh' | 'dns';
+
+export interface Interface {
+  id: string;
+  ip?: string;
+  mask?: string;
+  gateway?: string;
+  dns?: string;
+  metric?: number;
+  dhcp?: boolean;
+}
+
+export interface StaticRoute {
+  dest: string;
+  mask: string;
+  via: string;
+  metric?: number;
+}
+
+export interface DhcpServerConfig {
+  iface: string;
+  poolStart: string;
+  poolEnd: string;
+  mask: string;
+  gateway: string;
+  dns?: string;
+  fast?: boolean;
+}
+
+/** Interface ids on the same device. */
+export interface NatConfig {
+  inside: string[];
+  outside: string;
+}
+
+export interface Service {
+  protocol: Protocol;
+  port: number;
+}
+
+export interface Device {
+  id: string;
+  kind: DeviceKind;
+  interfaces: Interface[];
+  routes?: StaticRoute[];
+  /** Defaults to true for router and internet, false otherwise. */
+  forwarding?: boolean;
+  dhcpServer?: DhcpServerConfig;
+  nat?: NatConfig;
+  services?: Service[];
+}
+
+export interface LinkEnd {
+  device: string;
+  iface: string;
+}
+
+export interface Link {
+  a: LinkEnd;
+  b: LinkEnd;
+}
+
+export interface Network {
+  devices: Device[];
+  links: Link[];
+}
+
+/** `to` is an IP address (hostnames arrive with DNS in chapter 4). */
+export interface Flow {
+  from: string;
+  to: string;
+  protocol: Protocol;
+  port?: number;
+}
+
+export type Layer = 'L2' | 'L3' | 'L4' | 'L7';
+
+export type FailureCode =
+  | 'NO_IP'
+  | 'INVALID_IP'
+  | 'INVALID_MASK'
+  | 'NO_GATEWAY'
+  | 'GATEWAY_NOT_IN_SUBNET'
+  | 'GATEWAY_IS_SELF'
+  | 'HOST_UNREACHABLE'
+  | 'IP_CONFLICT'
+  | 'PRIVATE_IP_ON_INTERNET'
+  | 'NAT_NO_MAPPING'
+  | 'TTL_EXCEEDED'
+  | 'PORT_CLOSED'
+  | 'UNKNOWN_DESTINATION';
+
+export type SlotField = 'ip' | 'mask' | 'gateway' | 'dns' | 'dhcp';
+
+export interface SlotRef {
+  device: string;
+  iface: string;
+  field: SlotField;
+}
+
+export type Direction = 'request' | 'reply';
+
+export interface Hop {
+  device: string;
+  inIface?: string;
+  outIface?: string;
+  src: string;
+  dst: string;
+  direction: Direction;
+  event?: 'nat' | 'deliver';
+}
+
+export interface SimFailure {
+  at: string;
+  layer: Layer;
+  reason: FailureCode;
+  direction: Direction;
+  slot?: SlotRef;
+}
+
+export interface SimResult {
+  ok: boolean;
+  trace: Hop[];
+  failure?: SimFailure;
+}
