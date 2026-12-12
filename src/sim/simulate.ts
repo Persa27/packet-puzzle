@@ -30,18 +30,18 @@ function fail(at: string, layer: Layer, reason: FailureCode, direction: Directio
   return slot ? { at, layer, reason, direction, slot } : { at, layer, reason, direction };
 }
 
-/** Validates the sender's address settings. Returns a failure, or null when usable. */
-function checkSource(device: Device): SimFailure | null {
+/** Validates a host's address settings (sender, or receiver before it replies). Returns a failure, or null when usable. */
+function checkAddress(device: Device, direction: Direction): SimFailure | null {
   const configured = device.interfaces.filter((i) => i.ip !== undefined || i.mask !== undefined);
   for (const i of configured) {
     const slot = (field: SlotRef['field']): SlotRef => ({ device: device.id, iface: i.id, field });
-    if (i.ip === undefined || i.ip === '') return fail(device.id, 'L3', 'NO_IP', 'request', slot('ip'));
-    if (parseIPv4(i.ip) === null) return fail(device.id, 'L3', 'INVALID_IP', 'request', slot('ip'));
-    if (i.mask === undefined || maskToPrefix(i.mask) === null) return fail(device.id, 'L3', 'INVALID_MASK', 'request', slot('mask'));
+    if (i.ip === undefined || i.ip === '') return fail(device.id, 'L3', 'NO_IP', direction, slot('ip'));
+    if (parseIPv4(i.ip) === null) return fail(device.id, 'L3', 'INVALID_IP', direction, slot('ip'));
+    if (i.mask === undefined || maskToPrefix(i.mask) === null) return fail(device.id, 'L3', 'INVALID_MASK', direction, slot('mask'));
   }
   if (configured.length === 0) {
     const first = device.interfaces[0];
-    return fail(device.id, 'L3', 'NO_IP', 'request', first ? { device: device.id, iface: first.id, field: 'ip' } : undefined);
+    return fail(device.id, 'L3', 'NO_IP', direction, first ? { device: device.id, iface: first.id, field: 'ip' } : undefined);
   }
   return null;
 }
@@ -58,7 +58,16 @@ function walk(ctx: Ctx, start: Device, src: string, dst: string, direction: Dire
   };
 
   let event: Hop['event'];
+  // Set when the previous hop forwarded to its default gateway, so a wrong gateway can be blamed.
+  let gatewaySlot: SlotRef | undefined;
   for (let hops = 0; ; hops++) {
+    // Sending to your own address while another host also holds it is an address conflict.
+    const ownIface = cur === start && hops === 0 ? cur.interfaces.find((i) => i.ip === dst) : undefined;
+    if (ownIface) {
+      const segment = ctx.segments.get(ifaceKey(cur.id, ownIface.id)) ?? '';
+      const others = findHostsByIp(ctx.net, ctx.segments, segment, dst).filter((h) => h.device !== cur.id);
+      if (others.length > 0) return stop('L3', 'IP_CONFLICT', { device: cur.id, iface: ownIface.id, field: 'ip' });
+    }
     // Inbound NAT: a packet addressed to the router's outside address is translated back, or dropped.
     const outside = cur.nat ? cur.interfaces.find((i) => i.id === cur.nat?.outside) : undefined;
     if (cur.nat && outside?.ip === dst && inIface === outside.id) {
@@ -71,7 +80,9 @@ function walk(ctx: Ctx, start: Device, src: string, dst: string, direction: Dire
       trace.push({ device: cur.id, ...(inIface ? { inIface } : {}), src, dst, direction, event: 'deliver' });
       return { ok: true, trace, end: cur };
     }
-    if (cur !== start && !forwards(cur)) return stop('L3', 'HOST_UNREACHABLE');
+    if (cur !== start && !forwards(cur)) {
+      return gatewaySlot ? stop('L3', 'GATEWAY_NOT_ROUTER', gatewaySlot) : stop('L3', 'HOST_UNREACHABLE');
+    }
     if (hops >= MAX_HOPS) return stop('L3', 'TTL_EXCEEDED');
     if (cur.kind === 'internet' && (isPrivate(src) || isPrivate(dst))) return stop('L3', 'PRIVATE_IP_ON_INTERNET');
 
@@ -81,14 +92,12 @@ function walk(ctx: Ctx, start: Device, src: string, dst: string, direction: Dire
     const nextHopIp = route.nextHop ?? dst;
     const segment = ctx.segments.get(ifaceKey(cur.id, route.iface)) ?? '';
     const hosts = findHostsByIp(ctx.net, ctx.segments, segment, nextHopIp).filter((h) => h.device !== cur.id);
-    if (hosts.length === 0) {
-      const outIface = cur.interfaces.find((i) => i.id === route.iface);
-      const slot: SlotRef | undefined =
-        route.nextHop !== null && outIface?.gateway === route.nextHop
-          ? { device: cur.id, iface: route.iface, field: 'gateway' }
-          : undefined;
-      return stop('L2', 'HOST_UNREACHABLE', slot);
-    }
+    const outIface = cur.interfaces.find((i) => i.id === route.iface);
+    const viaGateway: SlotRef | undefined =
+      route.nextHop !== null && outIface?.gateway === route.nextHop
+        ? { device: cur.id, iface: route.iface, field: 'gateway' }
+        : undefined;
+    if (hosts.length === 0) return stop('L2', 'HOST_UNREACHABLE', viaGateway);
     if (hosts.length > 1) return stop('L3', 'IP_CONFLICT');
 
     // Outbound NAT: inside → outside rewrites the source to the outside address.
@@ -99,6 +108,7 @@ function walk(ctx: Ctx, start: Device, src: string, dst: string, direction: Dire
     }
     trace.push({ device: cur.id, ...(inIface ? { inIface } : {}), outIface: route.iface, src, dst, direction, ...(event ? { event } : {}) });
     event = undefined;
+    gatewaySlot = viaGateway;
     const next = hosts[0]!;
     cur = ctx.byId.get(next.device)!;
     inIface = next.iface;
@@ -120,7 +130,7 @@ export function simulate(input: Network, flow: Flow): SimResult {
   const origin = ctx.byId.get(flow.from);
   if (!origin) return { ok: false, trace: [], failure: fail(flow.from, 'L3', 'NO_IP', 'request') };
 
-  const sourceFailure = checkSource(origin);
+  const sourceFailure = checkAddress(origin, 'request');
   if (sourceFailure) return { ok: false, trace: [], failure: sourceFailure };
   if (parseIPv4(flow.to) === null) {
     return { ok: false, trace: [], failure: fail(origin.id, 'L7', 'UNKNOWN_DESTINATION', 'request') };
@@ -134,6 +144,9 @@ export function simulate(input: Network, flow: Flow): SimResult {
     const served = (request.end.services ?? []).some((s) => s.protocol === flow.protocol && s.port === port);
     if (!served) return { ok: false, trace: request.trace, failure: fail(request.end.id, 'L4', 'PORT_CLOSED', 'request') };
   }
+  // The receiver must have usable settings before it can reply.
+  const receiverFailure = checkAddress(request.end, 'reply');
+  if (receiverFailure) return { ok: false, trace: request.trace, failure: receiverFailure };
   // The reply goes from the destination back to the source address it saw (after NAT).
   const seenSource = request.trace.at(-1)?.src ?? '';
   const reply = walk(ctx, request.end, flow.to, seenSource, 'reply');

@@ -139,3 +139,30 @@ describe('simulate (forward path)', () => {
     expect(r.trace[0]).toMatchObject({ device: 'pc1', src: '192.168.1.100' });
   });
 });
+
+describe('simulate (learner-facing failure reasons)', () => {
+  it('blames the receiver mask, not a gateway, when the receiver has no mask', () => {
+    const r = simulate(lan(pc('pc1', { ip: '192.168.1.10', mask: M }), pc('pc2', { ip: '192.168.1.20' })), ping('192.168.1.20'));
+    expect(r.failure).toEqual({
+      at: 'pc2', layer: 'L3', reason: 'INVALID_MASK', direction: 'reply',
+      slot: { device: 'pc2', iface: 'eth0', field: 'mask' },
+    });
+  });
+
+  it('reports IP_CONFLICT when the sender uses the destination address', () => {
+    const r = simulate(lan(pc('pc1', { ip: '192.168.1.30', mask: M }), pc('server', { ip: '192.168.1.30', mask: M })), ping('192.168.1.30'));
+    expect(r.ok).toBe(false);
+    expect(r.failure).toMatchObject({ reason: 'IP_CONFLICT', at: 'pc1', slot: { device: 'pc1', iface: 'eth0', field: 'ip' } });
+  });
+
+  it('blames the sender gateway when it points at a non-router host', () => {
+    const r = simulate(
+      lan(pc('pc1', { ip: '192.168.1.10', mask: M, gateway: '192.168.1.20' }), pc('pc2', { ip: '192.168.1.20', mask: M })),
+      ping('8.8.8.8'),
+    );
+    expect(r.failure).toMatchObject({
+      reason: 'GATEWAY_NOT_ROUTER', at: 'pc2', layer: 'L3',
+      slot: { device: 'pc1', iface: 'eth0', field: 'gateway' },
+    });
+  });
+});
