@@ -1,5 +1,5 @@
 import { resolveDhcp } from './dhcp';
-import { maskToPrefix, parseIPv4 } from './ip';
+import { isPrivate, maskToPrefix, parseIPv4 } from './ip';
 import { selectRoute } from './route';
 import { computeSegments, findHostsByIp, ifaceKey } from './segments';
 import type { Device, Direction, FailureCode, Flow, Hop, Layer, Network, Protocol, SimFailure, SimResult, SlotRef } from './types';
@@ -7,10 +7,17 @@ import type { Device, Direction, FailureCode, Flow, Hop, Layer, Network, Protoco
 export const DEFAULT_PORTS: Record<Protocol, number> = { icmp: 0, http: 80, https: 443, ftp: 21, ssh: 22, dns: 53 };
 export const MAX_HOPS = 16;
 
+interface NatMapping {
+  router: string;
+  inside: string;
+  remote: string;
+}
+
 interface Ctx {
   net: Network;
   segments: Map<string, string>;
   byId: Map<string, Device>;
+  nat: NatMapping[];
 }
 
 type WalkResult =
@@ -41,6 +48,7 @@ function checkSource(device: Device): SimFailure | null {
 
 /** Moves a packet hop by hop from `start` until it is delivered to `dst` or dropped. */
 function walk(ctx: Ctx, start: Device, src: string, dst: string, direction: Direction): WalkResult {
+  // src and dst are rewritten in place by NAT as the packet moves.
   const trace: Hop[] = [];
   let cur = start;
   let inIface: string | undefined;
@@ -49,13 +57,23 @@ function walk(ctx: Ctx, start: Device, src: string, dst: string, direction: Dire
     return { ok: false, trace, failure: fail(cur.id, layer, reason, direction, slot) };
   };
 
+  let event: Hop['event'];
   for (let hops = 0; ; hops++) {
+    // Inbound NAT: a packet addressed to the router's outside address is translated back, or dropped.
+    const outside = cur.nat ? cur.interfaces.find((i) => i.id === cur.nat?.outside) : undefined;
+    if (cur.nat && outside?.ip === dst && inIface === outside.id) {
+      const mapping = ctx.nat.find((m) => m.router === cur.id && m.remote === src);
+      if (!mapping) return stop('L3', 'NAT_NO_MAPPING');
+      dst = mapping.inside;
+      event = 'nat';
+    }
     if (cur.interfaces.some((i) => i.ip === dst)) {
       trace.push({ device: cur.id, ...(inIface ? { inIface } : {}), src, dst, direction, event: 'deliver' });
       return { ok: true, trace, end: cur };
     }
     if (cur !== start && !forwards(cur)) return stop('L3', 'HOST_UNREACHABLE');
     if (hops >= MAX_HOPS) return stop('L3', 'TTL_EXCEEDED');
+    if (cur.kind === 'internet' && (isPrivate(src) || isPrivate(dst))) return stop('L3', 'PRIVATE_IP_ON_INTERNET');
 
     const route = selectRoute(cur, dst);
     if (!route.ok) return stop('L3', route.reason, route.slot);
@@ -73,7 +91,14 @@ function walk(ctx: Ctx, start: Device, src: string, dst: string, direction: Dire
     }
     if (hosts.length > 1) return stop('L3', 'IP_CONFLICT');
 
-    trace.push({ device: cur.id, ...(inIface ? { inIface } : {}), outIface: route.iface, src, dst, direction });
+    // Outbound NAT: inside → outside rewrites the source to the outside address.
+    if (cur.nat && inIface !== undefined && cur.nat.inside.includes(inIface) && route.iface === cur.nat.outside && outside?.ip) {
+      ctx.nat.push({ router: cur.id, inside: src, remote: dst });
+      src = outside.ip;
+      event = 'nat';
+    }
+    trace.push({ device: cur.id, ...(inIface ? { inIface } : {}), outIface: route.iface, src, dst, direction, ...(event ? { event } : {}) });
+    event = undefined;
     const next = hosts[0]!;
     cur = ctx.byId.get(next.device)!;
     inIface = next.iface;
@@ -91,7 +116,7 @@ function sourceIp(device: Device, dst: string): string {
 /** Judges one flow: DHCP, source checks, hop-by-hop forwarding and the service at the destination. */
 export function simulate(input: Network, flow: Flow): SimResult {
   const net = resolveDhcp(input).network;
-  const ctx: Ctx = { net, segments: computeSegments(net), byId: new Map(net.devices.map((d) => [d.id, d])) };
+  const ctx: Ctx = { net, segments: computeSegments(net), byId: new Map(net.devices.map((d) => [d.id, d])), nat: [] };
   const origin = ctx.byId.get(flow.from);
   if (!origin) return { ok: false, trace: [], failure: fail(flow.from, 'L3', 'NO_IP', 'request') };
 
@@ -109,5 +134,9 @@ export function simulate(input: Network, flow: Flow): SimResult {
     const served = (request.end.services ?? []).some((s) => s.protocol === flow.protocol && s.port === port);
     if (!served) return { ok: false, trace: request.trace, failure: fail(request.end.id, 'L4', 'PORT_CLOSED', 'request') };
   }
-  return { ok: true, trace: request.trace };
+  // The reply goes from the destination back to the source address it saw (after NAT).
+  const seenSource = request.trace.at(-1)?.src ?? '';
+  const reply = walk(ctx, request.end, flow.to, seenSource, 'reply');
+  const trace = [...request.trace, ...reply.trace];
+  return reply.ok ? { ok: true, trace } : { ok: false, trace, failure: reply.failure };
 }
