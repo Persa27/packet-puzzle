@@ -99,6 +99,11 @@ export function LevelScreen({ level, onExit }: Props) {
               setState((s) => selectDevice(s, id));
               setPanelOpen(true);
             }}
+            selectedCard={selectedCard}
+            onSlot={(ref) => {
+              if (state.selectedCard) putCard(state.selectedCard, ref);
+              else setState((s) => selectDevice(s, ref.device));
+            }}
           />
         </div>
         <aside className="level-side" inert={phone && !panelOpen}>

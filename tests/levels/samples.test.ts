@@ -14,3 +14,11 @@ describe('ch1-01', () => {
     expect(isCleared(ch1_01, attempt)).toBe(true);
   });
 });
+
+describe('ch2-01 server', () => {
+  it('has its settings locked', async () => {
+    const { ch2_01 } = await import('../../src/levels/samples/ch2-01');
+    const locked = ch2_01.lockedSlots.filter((l) => l.device === 'server').map((l) => l.field);
+    expect(locked).toEqual(['ip', 'mask', 'gateway']);
+  });
+});

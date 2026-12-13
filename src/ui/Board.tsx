@@ -2,16 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import type { Level } from '../levels/schema';
 import type { PlayState } from '../game/state';
 import { deviceNetworks, networkColors } from '../game/subnets';
-import { bubbleInfo, type BubbleBlock } from '../game/slots';
+import { bubbleInfo, type BubbleBlock, type BubbleLine } from '../game/slots';
+import type { Card } from '../levels/schema';
 import { deviceName, t } from '../i18n';
-import type { Device } from '../sim/types';
+import type { Device, SlotRef } from '../sim/types';
 import { useDroppable } from '@dnd-kit/core';
-import { deviceKey } from './dnd';
+import { bubbleKey, deviceKey } from './dnd';
 
 interface Props {
   level: Level;
   state: PlayState;
   onSelectDevice: (id: string) => void;
+  /** a line in a bubble was tapped (tap-to-place) */
+  onSlot?: (ref: SlotRef) => void;
+  /** the card picked in the hand, to light up the bubble lines it fits */
+  selectedCard?: Card | null;
 }
 
 const PAD = 90;
@@ -40,7 +45,7 @@ function usePortrait() {
   return [ref, portrait] as const;
 }
 
-export function Board({ level, state, onSelectDevice }: Props) {
+export function Board({ level, state, onSelectDevice, onSlot, selectedCard = null }: Props) {
   const [svgRef, portrait] = usePortrait();
   const raw = (id: string) => level.layout[id] ?? { x: 0, y: 0 };
   const xs = level.network.devices.map((d) => raw(d.id).x);
@@ -51,10 +56,9 @@ export function Board({ level, state, onSelectDevice }: Props) {
     const p = raw(id);
     return transpose ? { x: p.y, y: p.x } : p;
   };
-  // Bubbles are shown by default; tapping a device hides or shows its bubble.
+  // Bubbles are shown by default; each has an eye button that folds it away and back.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const info = new Map(level.network.devices.map((d) => [d.id, bubbleInfo(level, state, d.id)]));
-  const bubbles = new Map([...info].map(([id, b]) => [id, hidden.has(id) ? [] : b]));
   // Horizontal boards alternate bubbles above and below, so neighbours never collide.
   // Vertical boards (phone) put them all on the right, where there is room.
   const sides = new Map<string, Side>();
@@ -63,7 +67,8 @@ export function Board({ level, state, onSelectDevice }: Props) {
     .filter((d) => (info.get(d.id) ?? []).length > 0)
     .sort((a, b) => (transpose ? pos(a.id).y - pos(b.id).y : pos(a.id).x - pos(b.id).x))
     .forEach((d, i) => sides.set(d.id, transpose ? 'right' : i % 2 === 0 ? 'top' : 'bottom'));
-  const used = new Set([...sides].filter(([id]) => !hidden.has(id)).map(([, side]) => side));
+  // Room is kept even for folded bubbles, so the board does not jump when one is shown again.
+  const used = new Set(sides.values());
 
   const points = level.network.devices.map((d) => pos(d.id));
   const across = used.has('top') || used.has('bottom') ? BUBBLE_W / 2 - PAD + 10 : 0;
@@ -72,15 +77,13 @@ export function Board({ level, state, onSelectDevice }: Props) {
   const maxX = Math.max(...points.map((p) => p.x)) + PAD + (used.has('right') ? BUBBLE_W - 20 : across);
   const maxY = Math.max(...points.map((p) => p.y)) + PAD + (used.has('bottom') ? BUBBLE_H - 50 : 0);
 
-  const onTap = (id: string) => {
+  const toggle = (id: string) =>
     setHidden((h) => {
       const next = new Set(h);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-    onSelectDevice(id);
-  };
 
   const nets = deviceNetworks(level, state);
   const colors = networkColors([...nets.values()].flat());
@@ -99,16 +102,31 @@ export function Board({ level, state, onSelectDevice }: Props) {
           pos={pos(d.id)}
           colors={(nets.get(d.id) ?? []).map((k) => colors.get(k) ?? '')}
           selected={state.selectedDevice === d.id}
-          onSelect={onTap}
+          onSelect={onSelectDevice}
         />
       ))}
       {/* Bubbles go last so they are drawn over links and neighbouring devices. */}
       {level.network.devices.map((d, i) => {
-        const blocks = bubbles.get(d.id) ?? [];
+        const blocks = info.get(d.id) ?? [];
         if (blocks.length === 0) return null;
         const p = pos(d.id);
         const color = (nets.get(d.id) ?? []).map((k) => colors.get(k)).find(Boolean);
-        return <Bubble key={d.id} device={d} blocks={blocks} x={p.x} y={p.y} side={sides.get(d.id) ?? 'top'} index={i} color={color} />;
+        return (
+          <Bubble
+            key={d.id}
+            device={d}
+            blocks={blocks}
+            x={p.x}
+            y={p.y}
+            side={sides.get(d.id) ?? 'top'}
+            index={i}
+            color={color}
+            folded={hidden.has(d.id)}
+            onToggle={() => toggle(d.id)}
+            onSlot={onSlot}
+            selectedCard={selectedCard}
+          />
+        );
       })}
     </svg>
   );
@@ -180,11 +198,19 @@ interface BubbleProps {
   side: Side;
   index: number;
   color: string | undefined;
+  folded: boolean;
+  onToggle: () => void;
+  onSlot: ((ref: SlotRef) => void) | undefined;
+  selectedCard: Card | null;
 }
 
-/** A gently floating speech bubble with the device's network settings. Not clickable: taps go to the device. */
-function Bubble({ device, blocks, x, y, side, index, color }: BubbleProps) {
-  const w = boxWidth(deviceName(device.id, device.kind));
+/**
+ * A gently floating speech bubble with the device's network settings. Open lines take cards (tap or drop);
+ * the eye button folds the bubble into a small button and back.
+ */
+function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, onSlot, selectedCard }: BubbleProps) {
+  const name = deviceName(device.id, device.kind);
+  const w = boxWidth(name);
   const box =
     side === 'top'
       ? { x: x - BUBBLE_W / 2, y: y - 40 - BUBBLE_H, w: BUBBLE_W, h: BUBBLE_H }
@@ -192,32 +218,74 @@ function Bubble({ device, blocks, x, y, side, index, color }: BubbleProps) {
         ? { x: x - BUBBLE_W / 2, y: y + 40, w: BUBBLE_W, h: BUBBLE_H }
         : { x: x + w / 2 + 16, y: y - BUBBLE_H / 2, w: BUBBLE_W, h: BUBBLE_H };
   const titled = device.kind === 'router';
+  const accent = color ? { ['--bubble-accent' as string]: color } : {};
   return (
     <foreignObject className="bubble-slot" data-bubble={device.id} x={box.x} y={box.y} width={box.w} height={box.h}>
       <div className={`bubble-wrap side-${side}`}>
-        <div
-          className="bubble"
-          style={{ animationDelay: `${-index * 0.9}s`, ...(color ? { ['--bubble-accent' as string]: color } : {}) }}
-        >
-          {blocks.map((b) => (
-            <div key={b.iface} className="bubble-block">
-              {titled && <div className="bubble-iface">{t(`iface.${b.iface}`) === `iface.${b.iface}` ? b.iface : t(`iface.${b.iface}`)}</div>}
-              {b.lines.map(([field, value]) =>
-                field === 'dhcp' ? (
-                  <div key={field} className="bubble-line">
-                    <span className="bubble-value">{t('bubble.dhcp')}</span>
-                  </div>
-                ) : (
-                  <div key={field} className="bubble-line">
-                    <span className="bubble-label">{t(`bubble.${field}`)}</span>
-                    <span className={value === null ? 'bubble-value is-unset' : 'bubble-value'}>{value ?? t('bubble.unset')}</span>
-                  </div>
-                ),
-              )}
-            </div>
-          ))}
-        </div>
+        {folded ? (
+          <button type="button" className="bubble-eye is-folded" style={accent} aria-label={t('ui.bubbleShow', { name })} onClick={onToggle}>
+            <EyeIcon open={false} />
+          </button>
+        ) : (
+          <div className="bubble" style={{ animationDelay: `${-index * 0.9}s`, ...accent }}>
+            <button type="button" className="bubble-eye" aria-label={t('ui.bubbleHide', { name })} onClick={onToggle}>
+              <EyeIcon open />
+            </button>
+            {blocks.map((b) => (
+              <div key={b.iface} className="bubble-block">
+                {titled && <div className="bubble-iface">{t(`iface.${b.iface}`) === `iface.${b.iface}` ? b.iface : t(`iface.${b.iface}`)}</div>}
+                {b.lines.map((line) => (
+                  <BubbleRow key={line.slot.field} device={name} line={line} onSlot={onSlot} selectedCard={selectedCard} />
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </foreignObject>
+  );
+}
+
+function shownValue(line: BubbleLine): string {
+  if (line.value === null) return t('bubble.unset');
+  return line.slot.field === 'dhcp' ? 'ON' : line.value;
+}
+
+/** One line of a bubble. Open lines are buttons and drop targets for cards of their kind. */
+function BubbleRow({ device, line, onSlot, selectedCard }: { device: string; line: BubbleLine; onSlot: BubbleProps['onSlot']; selectedCard: Card | null }) {
+  const { setNodeRef, isOver } = useDroppable({ id: bubbleKey(line.slot), disabled: line.locked });
+  const label = <span className="bubble-label">{t(`bubble.${line.slot.field}`)}</span>;
+  const value = <span className={line.value === null ? 'bubble-value is-unset' : 'bubble-value'}>{shownValue(line)}</span>;
+  if (line.locked) {
+    return (
+      <div className="bubble-line is-locked">
+        {label}
+        {value}
+      </div>
+    );
+  }
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      className={`bubble-line is-open${isOver ? ' is-over' : ''}`}
+      data-field={line.slot.field}
+      data-accepts={selectedCard ? String(selectedCard.kind === line.slot.field) : undefined}
+      aria-label={`${device} の ${t(`field.${line.slot.field}`)}：${shownValue(line)}`}
+      onClick={() => onSlot?.(line.slot)}
+    >
+      {label}
+      {value}
+    </button>
+  );
+}
+
+function EyeIcon({ open }: { open: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+      <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx="12" cy="12" r="3" fill="currentColor" />
+      {!open && <path d="M4 20 20 4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />}
+    </svg>
   );
 }

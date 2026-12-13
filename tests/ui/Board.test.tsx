@@ -29,9 +29,9 @@ describe('Board', () => {
   it('reports device clicks and marks the selected device', async () => {
     const onSelect = vi.fn();
     render(<Board level={ch1_01} state={initialState(ch1_01)} onSelectDevice={onSelect} />);
-    await userEvent.click(screen.getByRole('button', { name: /PC1/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^PC1（/ }));
     expect(onSelect).toHaveBeenCalledWith('pc1');
-    expect(screen.getByRole('button', { name: /PC2/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: /^PC2（/ }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('colors devices in the same network alike', () => {
@@ -50,21 +50,27 @@ describe('Board', () => {
   it('names devices in Japanese', () => {
     render(<Board level={ch2_01} state={initialState(ch2_01)} onSelectDevice={() => {}} />);
     for (const name of ['PC1', 'ルーター1', 'インターネット', 'サーバー']) {
-      expect(screen.getByRole('button', { name: new RegExp(name) })).toBeTruthy();
+      expect(screen.getByRole("button", { name: new RegExp(`^${name}(（|$)`) })).toBeTruthy();
     }
   });
 
-  it('shows network bubbles by default and toggles one by tapping its device', async () => {
+  it('shows network bubbles by default and toggles one with its eye button', async () => {
     const { container } = render(<Board level={ch1_01} state={initialState(ch1_01)} onSelectDevice={() => {}} />);
-    const bubble = (id: string) => container.querySelector(`[data-bubble="${id}"]`);
+    const bubble = (id: string) => container.querySelector(`[data-bubble="${id}"] .bubble`);
     expect(bubble('pc1')?.textContent).toContain('192.168.1.10');
     expect(bubble('pc2')?.textContent).toContain('未設定');
-    expect(bubble('sw')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /PC1/ }));
+    expect(container.querySelector('[data-bubble="sw"]')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'PC1 の吹き出しを隠す' }));
     expect(bubble('pc1')).toBeNull();
     expect(bubble('pc2')).not.toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /PC1/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'PC1 の吹き出しを表示' }));
     expect(bubble('pc1')).not.toBeNull();
+  });
+
+  it('does not hide a bubble when its device is tapped', async () => {
+    const { container } = render(<Board level={ch1_01} state={initialState(ch1_01)} onSelectDevice={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: /^PC1（/ }));
+    expect(container.querySelector('[data-bubble="pc1"] .bubble')).not.toBeNull();
   });
 });
 
@@ -75,7 +81,7 @@ describe('bubble sides', () => {
     expect([side('pc1'), side('r1'), side('internet'), side('server')]).toEqual([
       'bubble-wrap side-top', 'bubble-wrap side-bottom', 'bubble-wrap side-top', 'bubble-wrap side-bottom',
     ]);
-    await userEvent.click(screen.getByRole('button', { name: /PC1/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'PC1 の吹き出しを隠す' }));
     expect(side('r1')).toBe('bubble-wrap side-bottom');
     expect(side('internet')).toBe('bubble-wrap side-top');
   });

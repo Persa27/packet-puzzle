@@ -46,6 +46,10 @@ export const ch2_01: Level = {
   lockedSlots: [
     { device: 'pc1', iface: 'eth0', field: 'ip' },
     { device: 'pc1', iface: 'eth0', field: 'mask' },
+    // The server is not part of the puzzle: its settings are fixed.
+    { device: 'server', iface: 'eth0', field: 'ip' },
+    { device: 'server', iface: 'eth0', field: 'mask' },
+    { device: 'server', iface: 'eth0', field: 'gateway' },
   ],
   hand: [
     { id: 'gw-router', kind: 'gateway', value: '192.168.1.1' },

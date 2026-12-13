@@ -58,8 +58,9 @@
 .bubble {
   --bubble-accent: var(--line);
   position: relative;
+  pointer-events: auto;
   max-width: 100%;
-  padding: 7px 10px;
+  padding: 6px 30px 6px 8px;
   border-radius: 14px;
   background: var(--surface);
   border: 2px solid var(--bubble-accent);
@@ -87,7 +88,33 @@
 .side-right .bubble::after { left: -7px; top: calc(50% - 6px); transform: rotate(135deg); }
 .bubble-block + .bubble-block { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); }
 .bubble-iface { font-weight: 700; color: var(--ink-soft); font-size: 12.5px; }
-.bubble-line { display: flex; gap: 6px; }
+.bubble-line { display: flex; gap: 6px; align-items: baseline; padding: 1px 4px; border-radius: 7px; }
+/* Open lines take cards: a dashed underline in the card kind's colour, like the slots in the panel. */
+.bubble-line.is-open {
+  /* --kind comes from [data-field] */
+  width: 100%; border: none; background: none; font: inherit; text-align: left; cursor: pointer;
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--kind) 55%, transparent);
+}
+.bubble-line.is-open:hover { background: color-mix(in srgb, var(--kind) 10%, white); }
+.bubble-line.is-open[data-accepts='true'] { background: color-mix(in srgb, var(--kind) 18%, white); box-shadow: inset 0 0 0 2px var(--kind); }
+.bubble-line.is-open.is-over { background: color-mix(in srgb, var(--kind) 30%, white); box-shadow: inset 0 0 0 2px var(--kind); }
+
+/* Eye button: top-right of an open bubble; on its own when the bubble is folded. */
+.bubble-eye {
+  pointer-events: auto;
+  display: grid; place-items: center;
+  width: 24px; height: 24px; padding: 0;
+  border: none; border-radius: 999px; cursor: pointer;
+  color: var(--ink-soft); background: transparent;
+}
+.bubble .bubble-eye { position: absolute; top: 4px; right: 4px; }
+.bubble-eye:hover { color: var(--accent); background: #f1edff; }
+.bubble-eye.is-folded {
+  width: 30px; height: 30px;
+  background: var(--surface);
+  border: 2px solid var(--bubble-accent, var(--line));
+  box-shadow: 0 4px 10px rgba(47, 56, 140, 0.14);
+}
 .bubble-label { color: var(--ink-soft); }
 .bubble-value { font-weight: 700; font-variant-numeric: tabular-nums; }
 .bubble-value.is-unset { font-weight: 500; color: var(--ng); }

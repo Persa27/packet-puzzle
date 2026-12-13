@@ -71,7 +71,7 @@ describe('phone drawer', () => {
     expect(level(container).classList.contains('panel-open')).toBe(true);
     await userEvent.click(within(panel()).getByRole('button', { name: '閉じる' }));
     expect(level(container).classList.contains('panel-open')).toBe(false);
-    await userEvent.click(screen.getByRole('button', { name: /ルーター1/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^ルーター1（/ }));
     expect(level(container).classList.contains('panel-open')).toBe(true);
     await userEvent.click(within(panel()).getByRole('button', { name: '閉じる' }));
     await send();

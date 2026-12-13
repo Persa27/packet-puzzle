@@ -6,14 +6,19 @@ export function slotKey(ref: SlotRef): string {
   return `slot:${ref.device}:${ref.iface}:${ref.field}`;
 }
 
+/** A bubble line is a second drop target for the same slot; dnd-kit needs a different id. */
+export function bubbleKey(ref: SlotRef): string {
+  return `bubble:${ref.device}:${ref.iface}:${ref.field}`;
+}
+
 export function deviceKey(id: string): string {
   return `device:${id}`;
 }
 
-/** A drop target id is either a slot ('slot:dev:iface:field') or a device ('device:id'). */
+/** A drop target id is a slot ('slot:…' in the panel, 'bubble:…' on the board) or a device ('device:id'). */
 export function parseDropKey(key: string): { slot: SlotRef } | { device: string } | null {
   const [tag, a, b, c] = key.split(':');
-  if (tag === 'slot' && a && b && c) return { slot: { device: a, iface: b, field: c as SlotField } };
+  if ((tag === 'slot' || tag === 'bubble') && a && b && c) return { slot: { device: a, iface: b, field: c as SlotField } };
   if (tag === 'device' && a) return { device: a };
   return null;
 }

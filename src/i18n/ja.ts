@@ -8,6 +8,8 @@ export const ja: Record<string, string> = {
   'ui.send': '送信',
   'ui.hand': '手札',
   'ui.board': 'ネットワーク',
+  'ui.bubbleHide': '{name} の吹き出しを隠す',
+  'ui.bubbleShow': '{name} の吹き出しを表示',
   'ui.handEmpty': '手札はすべて使いました',
   'ui.settings': '設定',
   'ui.selectDevice': '盤面の機器を選ぶと、設定が表示されます',

@@ -58,36 +58,43 @@ export function deviceSlots(level: Level, s: PlayState, device: string): SlotVie
   return views;
 }
 
-export type BubbleField = 'ip' | 'mask' | 'gateway' | 'dns' | 'dhcp';
+export interface BubbleLine {
+  slot: SlotRef;
+  /** effective value; null means the slot is shown but still empty */
+  value: string | null;
+  locked: boolean;
+  /** card the player placed here */
+  placed: string | null;
+}
 export interface BubbleBlock {
   iface: string;
-  /** [field, value]; null means the slot is shown but still empty */
-  lines: [BubbleField, string | null][];
+  lines: BubbleLine[];
 }
 
-/** What a device's speech bubble on the board says: its network settings, per interface. */
+/** What a device's speech bubble on the board says: its network settings, per interface. Lines are slots. */
 export function bubbleInfo(level: Level, s: PlayState, device: string): BubbleBlock[] {
   const d = level.network.devices.find((x) => x.id === device);
   if (!d || d.kind === 'switch') return [];
   if (d.kind === 'internet') {
     return d.interfaces.map((i) => ({
       iface: i.id,
-      lines: [
-        ['ip', i.ip ?? null],
-        ['mask', i.mask ?? null],
-      ],
+      lines: (['ip', 'mask'] as const).map((field) => ({
+        slot: { device, iface: i.id, field },
+        value: i[field] ?? null,
+        locked: true,
+        placed: null,
+      })),
     }));
   }
   const views = deviceSlots(level, s, device);
   return d.interfaces.map((i) => {
-    const mine = views.filter((v) => v.ref.iface === i.id);
-    const lines: [BubbleField, string | null][] = [];
-    for (const v of mine) {
+    const lines: BubbleLine[] = [];
+    for (const v of views.filter((x) => x.ref.iface === i.id)) {
       const value = v.value ?? null;
-      // Routers list only what they have; hosts also show empty ip/mask/gateway so the player sees the gap.
+      // Routers list only what they have; hosts also show empty slots so the player sees the gap.
       if (d.kind === 'router' && value === null) continue;
-      if (v.ref.field === 'dhcp' && value === null) continue;
-      lines.push([v.ref.field, value]);
+      if (v.ref.field === 'dhcp' && value === null && v.locked) continue;
+      lines.push({ slot: v.ref, value, locked: v.locked, placed: v.placed });
     }
     return { iface: i.id, lines };
   });
