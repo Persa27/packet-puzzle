@@ -49,7 +49,7 @@ describe('settle', () => {
   });
 
   it('runs a gimmick chain in one call, paying each bonus once', () => {
-    let p = { ...start(), weapons: ['gateway' as const] };
+    let p: Progress = { ...start(), weapons: ['gateway'] };
     p = typeOctet(world, typeOctet(world, p, homeGw, 2, '1'), homeGw, 3, '1');
     const r = settle(world, p);
     const order = r.events.filter((e) => ('device' in e ? e.device === 'admin' || e.device === 'far' : false));
