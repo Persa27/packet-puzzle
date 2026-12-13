@@ -49,6 +49,7 @@ export const ja: Record<string, string> = {
   'bubble.dns': 'DNS',
   'bubble.dhcp': 'DHCP で自動設定',
   'bubble.unset': '未設定',
+  'bubble.name': '名前',
   'iface.lan': '内側（LAN）',
   'iface.wan': '外側（WAN）',
   'iface.toward': '{name}側の窓口',

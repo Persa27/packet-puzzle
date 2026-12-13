@@ -11,26 +11,26 @@ afterEach(cleanup);
 
 function placed() {
   const ip = { device: 'pc2', iface: 'eth0', field: 'ip' } as const;
-  return setOctet(ch1_01, setOctet(ch1_01, initialState(ch1_01), ip, 2, '1'), ip, 3, '20');
+  return setOctet(ch1_01.inputs, setOctet(ch1_01.inputs, initialState(ch1_01), ip, 2, '1'), ip, 3, '20');
 }
 
 describe('Board', () => {
   it('draws devices and links', () => {
-    const { container } = render(<Board level={ch1_01} state={initialState(ch1_01)} onSelectDevice={() => {}} />);
+    const { container } = render(<Board scene={ch1_01} entries={initialState(ch1_01).entries} onSelectDevice={() => {}} />);
     expect(container.querySelectorAll('[data-device]')).toHaveLength(3);
     expect(container.querySelectorAll('line[data-link]')).toHaveLength(2);
   });
 
   it('reports device clicks and marks the selected device', async () => {
     const onSelect = vi.fn();
-    render(<Board level={ch1_01} state={initialState(ch1_01)} onSelectDevice={onSelect} />);
+    render(<Board scene={ch1_01} entries={initialState(ch1_01).entries} selected="pc2" onSelectDevice={onSelect} />);
     await userEvent.click(screen.getByRole('button', { name: /^PC1（/ }));
     expect(onSelect).toHaveBeenCalledWith('pc1');
     expect(screen.getByRole('button', { name: /^PC2（/ }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('colors devices in the same network alike', () => {
-    const { container } = render(<Board level={ch1_01} state={placed()} onSelectDevice={() => {}} />);
+    const { container } = render(<Board scene={ch1_01} entries={placed().entries} onSelectDevice={() => {}} />);
     const color = (id: string) => container.querySelector(`[data-device="${id}"]`)!.getAttribute('data-net-color');
     expect(color('pc1')).toBeTruthy();
     expect(color('pc2')).toBe(color('pc1'));
@@ -38,19 +38,19 @@ describe('Board', () => {
 
   it('draws a device that has no layout position', () => {
     const level = { ...ch1_01, layout: { pc1: { x: 0, y: 0 }, sw: { x: 100, y: 0 } } };
-    const { container } = render(<Board level={level} state={initialState(level)} onSelectDevice={() => {}} />);
+    const { container } = render(<Board scene={level} entries={initialState(level).entries} onSelectDevice={() => {}} />);
     expect(container.querySelector('[data-device="pc2"]')).not.toBeNull();
   });
 
   it('names devices in Japanese', () => {
-    render(<Board level={ch2_01} state={initialState(ch2_01)} onSelectDevice={() => {}} />);
+    render(<Board scene={ch2_01} entries={initialState(ch2_01).entries} onSelectDevice={() => {}} />);
     for (const name of ['PC1', 'ルーター1', 'インターネット', 'サーバー']) {
       expect(screen.getByRole("button", { name: new RegExp(`^${name}(（|$)`) })).toBeTruthy();
     }
   });
 
   it('shows network bubbles by default and toggles one with its eye button', async () => {
-    const { container } = render(<Board level={ch1_01} state={initialState(ch1_01)} onSelectDevice={() => {}} />);
+    const { container } = render(<Board scene={ch1_01} entries={initialState(ch1_01).entries} onSelectDevice={() => {}} />);
     const bubble = (id: string) => container.querySelector(`[data-bubble="${id}"] .bubble`);
     expect(bubble('pc1')?.textContent).toContain('192.168.1.10');
     expect(bubble('pc2')?.textContent).toContain('未設定');
@@ -63,7 +63,7 @@ describe('Board', () => {
   });
 
   it('does not hide a bubble when its device is tapped', async () => {
-    const { container } = render(<Board level={ch1_01} state={initialState(ch1_01)} onSelectDevice={() => {}} />);
+    const { container } = render(<Board scene={ch1_01} entries={initialState(ch1_01).entries} onSelectDevice={() => {}} />);
     await userEvent.click(screen.getByRole('button', { name: /^PC1（/ }));
     expect(container.querySelector('[data-bubble="pc1"] .bubble')).not.toBeNull();
   });
@@ -71,7 +71,7 @@ describe('Board', () => {
 
 describe('bubble sides', () => {
   it('alternates above and below, and keeps each side when another bubble is hidden', async () => {
-    const { container } = render(<Board level={ch2_01} state={initialState(ch2_01)} onSelectDevice={() => {}} />);
+    const { container } = render(<Board scene={ch2_01} entries={initialState(ch2_01).entries} onSelectDevice={() => {}} />);
     const side = (id: string) => container.querySelector(`[data-bubble="${id}"] .bubble-wrap`)?.className;
     expect([side('pc1'), side('r1'), side('internet'), side('server')]).toEqual([
       'bubble-wrap side-top', 'bubble-wrap side-bottom', 'bubble-wrap side-top', 'bubble-wrap side-bottom',
@@ -84,7 +84,7 @@ describe('bubble sides', () => {
 
 describe('internet bubble', () => {
   it('names each window of the internet by the device it faces', () => {
-    const { container } = render(<Board level={ch2_01} state={initialState(ch2_01)} onSelectDevice={() => {}} />);
+    const { container } = render(<Board scene={ch2_01} entries={initialState(ch2_01).entries} onSelectDevice={() => {}} />);
     const text = container.querySelector('[data-bubble="internet"] .bubble')?.textContent ?? '';
     expect(text).toContain('ルーター1側の窓口');
     expect(text).toContain('サーバー側の窓口');

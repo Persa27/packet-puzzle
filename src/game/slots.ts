@@ -1,7 +1,7 @@
-import type { Level } from '../levels/schema';
+import type { Scene } from './scene';
 import type { Interface, SlotField, SlotRef } from '../sim/types';
 import { octetsToValue } from '../levels/apply';
-import { findInput, inputKey, parseOctet, type PlayState } from './state';
+import { findInput, inputKey, parseOctet, type Entries } from './state';
 
 export interface SlotView {
   ref: SlotRef;
@@ -19,15 +19,15 @@ function baseValue(i: Interface, field: SlotField): string | undefined {
 }
 
 /** The slots shown in the settings panel for one device. */
-export function deviceSlots(level: Level, s: PlayState, device: string): SlotView[] {
-  const d = level.network.devices.find((x) => x.id === device);
+export function deviceSlots(scene: Scene, entries: Entries, device: string): SlotView[] {
+  const d = scene.network.devices.find((x) => x.id === device);
   if (!d || d.kind === 'switch' || d.kind === 'internet') return [];
 
   const views: SlotView[] = [];
   for (const i of d.interfaces) {
     for (const field of FIELDS) {
       const ref: SlotRef = { device, iface: i.id, field };
-      const input = findInput(level, ref);
+      const input = findInput(scene.inputs, ref);
       const base = baseValue(i, field);
       const always = d.kind === 'router' ? field === 'ip' || field === 'mask' : field === 'ip' || field === 'mask' || field === 'gateway';
       if (!always && base === undefined && !input) continue;
@@ -35,7 +35,7 @@ export function deviceSlots(level: Level, s: PlayState, device: string): SlotVie
         views.push({ ref, value: base, input: null });
         continue;
       }
-      const texts = s.entries[inputKey(ref)] ?? [];
+      const texts = entries[inputKey(ref)] ?? [];
       views.push({
         ref,
         value: octetsToValue(texts.map(parseOctet)),
@@ -47,7 +47,8 @@ export function deviceSlots(level: Level, s: PlayState, device: string): SlotVie
 }
 
 export interface BubbleLine {
-  slot: SlotRef;
+  /** `field: 'name'` is the host name of a device known by name */
+  slot: Omit<SlotRef, 'field'> & { field: SlotField | 'name' };
   /** effective value; null means the slot is shown but still empty */
   value: string | null;
   input: SlotView['input'];
@@ -58,9 +59,14 @@ export interface BubbleBlock {
 }
 
 /** What a device's speech bubble on the board says: its network settings, per interface. Lines are slots. */
-export function bubbleInfo(level: Level, s: PlayState, device: string): BubbleBlock[] {
-  const d = level.network.devices.find((x) => x.id === device);
+export function bubbleInfo(scene: Scene, entries: Entries, device: string): BubbleBlock[] {
+  const d = scene.network.devices.find((x) => x.id === device);
   if (!d || d.kind === 'switch') return [];
+  // A device known by name shows only its name: its address is what DNS finds out.
+  if (d.hostname !== undefined) {
+    const first = d.interfaces[0]?.id ?? '';
+    return [{ iface: first, lines: [{ slot: { device, iface: first, field: 'name' }, value: d.hostname, input: null }] }];
+  }
   if (d.kind === 'internet') {
     return d.interfaces.map((i) => ({
       iface: i.id,
@@ -71,7 +77,7 @@ export function bubbleInfo(level: Level, s: PlayState, device: string): BubbleBl
       })),
     }));
   }
-  const views = deviceSlots(level, s, device);
+  const views = deviceSlots(scene, entries, device);
   return d.interfaces.map((i) => {
     const lines: BubbleLine[] = [];
     for (const v of views.filter((x) => x.ref.iface === i.id)) {

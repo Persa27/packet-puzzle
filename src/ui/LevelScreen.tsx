@@ -42,8 +42,8 @@ export function LevelScreen({ level, onExit }: Props) {
   const cleared = sim.results.every((r, i) => r.met && seenGoals.has(i));
   const faults = sim.results.flatMap((r) => (!r.met && r.result.failure?.slot ? [r.result.failure.slot] : []));
 
-  const onOctet = (ref: SlotRef, index: number, text: string) => setState((s) => setOctet(level, s, ref, index, text));
-  const onPaste = (ref: SlotRef, index: number, text: string) => setState((s) => pasteOctets(level, s, ref, index, text));
+  const onOctet = (ref: SlotRef, index: number, text: string) => setState((s) => setOctet(level.inputs, s, ref, index, text));
+  const onPaste = (ref: SlotRef, index: number, text: string) => setState((s) => pasteOctets(level.inputs, s, ref, index, text));
 
   return (
     <div className={`level${panelOpen ? ' panel-open' : ''}`}>
@@ -67,8 +67,9 @@ export function LevelScreen({ level, onExit }: Props) {
       </header>
       <div className="level-board">
         <Board
-          level={level}
-          state={state}
+          scene={level}
+          entries={state.entries}
+          selected={state.selectedDevice}
           onSelectDevice={(id) => {
             setState((s) => selectDevice(s, id));
             setPanelOpen(true);
@@ -82,9 +83,9 @@ export function LevelScreen({ level, onExit }: Props) {
       </div>
       <aside className="level-side" inert={phone && !panelOpen}>
         <SettingsPanel
-          level={level}
+          scene={level}
           device={state.selectedDevice}
-          slots={state.selectedDevice ? deviceSlots(level, state, state.selectedDevice) : []}
+          slots={state.selectedDevice ? deviceSlots(level, state.entries, state.selectedDevice) : []}
           onOctet={onOctet}
           onPaste={onPaste}
           onClose={() => setPanelOpen(false)}

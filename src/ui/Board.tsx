@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Level } from '../levels/schema';
-import type { PlayState } from '../game/state';
+import type { Entries } from '../game/state';
+import type { Scene } from '../game/scene';
 import { deviceNetworks, networkColors } from '../game/subnets';
 import { bubbleInfo, type BubbleBlock, type BubbleLine } from '../game/slots';
 import { LEG_MS, packetAt, runDuration, type PacketRun } from '../game/packet';
@@ -9,8 +9,10 @@ import type { Device, SlotRef } from '../sim/types';
 import { OctetInput } from './OctetInput';
 
 interface Props {
-  level: Level;
-  state: PlayState;
+  scene: Scene;
+  entries: Entries;
+  /** the device whose settings are open */
+  selected?: string | null;
   onSelectDevice: (id: string) => void;
   /** a box in a bubble was typed in */
   onOctet?: (ref: SlotRef, index: number, text: string) => void;
@@ -52,11 +54,11 @@ function usePortrait() {
   return [ref, portrait] as const;
 }
 
-export function Board({ level, state, onSelectDevice, onOctet, onPaste, runs = [], onMilestone, faults = [] }: Props) {
+export function Board({ scene, entries, selected = null, onSelectDevice, onOctet, onPaste, runs = [], onMilestone, faults = [] }: Props) {
   const [svgRef, portrait] = usePortrait();
-  const raw = (id: string) => level.layout[id] ?? { x: 0, y: 0 };
-  const xs = level.network.devices.map((d) => raw(d.id).x);
-  const ys = level.network.devices.map((d) => raw(d.id).y);
+  const raw = (id: string) => scene.layout[id] ?? { x: 0, y: 0 };
+  const xs = scene.network.devices.map((d) => raw(d.id).x);
+  const ys = scene.network.devices.map((d) => raw(d.id).y);
   // A sideways level on a portrait screen is drawn top to bottom, so devices stay big enough to tap.
   const transpose = portrait && Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys);
   const pos = (id: string) => {
@@ -65,11 +67,11 @@ export function Board({ level, state, onSelectDevice, onOctet, onPaste, runs = [
   };
   // Bubbles are shown by default; each has an eye button that folds it away and back.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
-  const info = new Map(level.network.devices.map((d) => [d.id, bubbleInfo(level, state, d.id)]));
+  const info = new Map(scene.network.devices.map((d) => [d.id, bubbleInfo(scene, entries, d.id)]));
   // Horizontal boards alternate bubbles above and below, so neighbours never collide.
   // Vertical boards (phone) put them all on the right, where there is room.
   const sides = new Map<string, Side>();
-  level.network.devices
+  scene.network.devices
     // Sides come from every device that can have a bubble, so hiding one does not move the others.
     .filter((d) => (info.get(d.id) ?? []).length > 0)
     .sort((a, b) => (transpose ? pos(a.id).y - pos(b.id).y : pos(a.id).x - pos(b.id).x))
@@ -77,7 +79,7 @@ export function Board({ level, state, onSelectDevice, onOctet, onPaste, runs = [
   // Room is kept even for folded bubbles, so the board does not jump when one is shown again.
   const used = new Set(sides.values());
 
-  const points = level.network.devices.map((d) => pos(d.id));
+  const points = scene.network.devices.map((d) => pos(d.id));
   const across = used.has('top') || used.has('bottom') ? BUBBLE_W / 2 - PAD + 10 : 0;
   const minX = Math.min(...points.map((p) => p.x)) - PAD - across;
   const minY = Math.min(...points.map((p) => p.y)) - PAD - (used.has('top') ? BUBBLE_H - 50 : 0);
@@ -92,28 +94,28 @@ export function Board({ level, state, onSelectDevice, onOctet, onPaste, runs = [
       return next;
     });
 
-  const nets = deviceNetworks(level, state);
+  const nets = deviceNetworks(scene, entries);
   const colors = networkColors([...nets.values()].flat());
 
   return (
     <svg ref={svgRef} className="board" viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} role="group" aria-label={t('ui.board')}>
-      {level.network.links.map((l, i) => {
+      {scene.network.links.map((l, i) => {
         const a = pos(l.a.device);
         const b = pos(l.b.device);
         return <line key={i} data-link className="board-link" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
       })}
-      {level.network.devices.map((d) => (
+      {scene.network.devices.map((d) => (
         <DeviceNode
           key={d.id}
           device={d}
           pos={pos(d.id)}
           colors={(nets.get(d.id) ?? []).map((k) => colors.get(k) ?? '')}
-          selected={state.selectedDevice === d.id}
+          selected={selected === d.id}
           onSelect={onSelectDevice}
         />
       ))}
       {/* Bubbles go last so they are drawn over links and neighbouring devices. */}
-      {level.network.devices.map((d, i) => {
+      {scene.network.devices.map((d, i) => {
         const blocks = info.get(d.id) ?? [];
         if (blocks.length === 0) return null;
         const p = pos(d.id);
@@ -133,13 +135,13 @@ export function Board({ level, state, onSelectDevice, onOctet, onPaste, runs = [
             onOctet={onOctet}
             onPaste={onPaste}
             faults={faults}
-            links={level.network.links}
-            peers={level.network.devices}
+            links={scene.network.links}
+            peers={scene.network.devices}
           />
         );
       })}
       {/* Packets and NAT tags on top: they are brief, and must not hide behind a bubble. */}
-      <PacketLayer runs={runs} level={level} pos={pos} sides={sides} onMilestone={onMilestone} />
+      <PacketLayer runs={runs} network={scene.network} pos={pos} sides={sides} onMilestone={onMilestone} />
     </svg>
   );
 }
@@ -203,7 +205,7 @@ interface BubbleProps {
   onOctet: Props['onOctet'];
   onPaste: Props['onPaste'];
   faults: SlotRef[];
-  links: Level['network']['links'];
+  links: Scene['network']['links'];
   peers: Device[];
 }
 
@@ -284,16 +286,19 @@ interface RowProps {
 function BubbleRow({ device, line, onOctet, onPaste, fault }: RowProps) {
   const label = <span className="bubble-label">{t(`bubble.${line.slot.field}`)}</span>;
   const { input } = line;
+  const field = line.slot.field;
+  // Only real settings carry octet boxes; a host name line never does.
+  const slot: SlotRef | null = field === 'name' ? null : { ...line.slot, field };
   return (
     <div className={`bubble-line${input ? ' is-input' : ''}${fault ? ' is-fault' : ''}`} data-field={line.slot.field}>
       {label}
-      {input ? (
+      {input && slot ? (
         <OctetInput
           label={`${device} の ${t(`field.${line.slot.field}`)}`}
           texts={input.texts}
           editable={input.editable}
-          onChange={(i, text) => onOctet?.(line.slot, i, text)}
-          onPaste={(i, text) => onPaste?.(line.slot, i, text)}
+          onChange={(i, text) => onOctet?.(slot, i, text)}
+          onPaste={(i, text) => onPaste?.(slot, i, text)}
         />
       ) : (
         <span className={line.value === null ? 'bubble-value is-unset' : 'bubble-value'}>{shownValue(line)}</span>
@@ -335,7 +340,7 @@ function useElapsed(reset: unknown): { ms: number; still: boolean } {
 
 interface PacketLayerProps {
   runs: PacketRun[];
-  level: Level;
+  network: Scene['network'];
   pos: (id: string) => { x: number; y: number };
   sides: Map<string, Side>;
   onMilestone: Props['onMilestone'];
@@ -345,7 +350,7 @@ interface PacketLayerProps {
  * The packets: each goal's packet follows its route again and again. A packet that cannot go on stops
  * with a mark on the device where it got stuck.
  */
-function PacketLayer({ runs, level, pos, sides, onMilestone }: PacketLayerProps) {
+function PacketLayer({ runs, network, pos, sides, onMilestone }: PacketLayerProps) {
   const { ms, still } = useElapsed(runs);
   const reported = useRef<{ runs: PacketRun[]; goals: Set<number> }>({ runs, goals: new Set() });
 
@@ -353,15 +358,14 @@ function PacketLayer({ runs, level, pos, sides, onMilestone }: PacketLayerProps)
     if (reported.current.runs !== runs) reported.current = { runs, goals: new Set() };
     runs.forEach((run, i) => {
       if (reported.current.goals.has(i)) return;
-      const reach = level.goals[i]?.expect !== 'block';
-      const at = reach ? run.arrivedAt : run.steps.length - 1;
-      if (at === null) return;
+      // A packet that arrives reports on arrival; one that cannot arrive reports when it stops.
+      const at = run.arrivedAt ?? run.steps.length - 1;
       if (still || ms >= at * LEG_MS) {
         reported.current.goals.add(i);
         onMilestone?.(runs, i);
       }
     });
-  }, [ms, runs, still, level.goals, onMilestone]);
+  }, [ms, runs, still, onMilestone]);
 
   return (
     <g className="packets" aria-hidden="true">
@@ -374,7 +378,7 @@ function PacketLayer({ runs, level, pos, sides, onMilestone }: PacketLayerProps)
         const y = a.y + (b.y - a.y) * p.f;
         const stopped = run.failure !== undefined && p.ended;
         const direction = run.steps[p.to]!.direction;
-        const resting = p.ended ? level.network.devices.find((d) => d.id === run.steps[p.to]!.device) : undefined;
+        const resting = p.ended ? network.devices.find((d) => d.id === run.steps[p.to]!.device) : undefined;
         const w = resting ? boxWidth(deviceName(resting.id, resting.kind)) : 0;
         // A packet at rest (stuck, or back home) sits on the device's corner, so the device name stays readable.
         const px = resting ? x + w / 2 - 4 : x;

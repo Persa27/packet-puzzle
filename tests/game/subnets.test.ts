@@ -15,11 +15,11 @@ describe('subnets', () => {
   });
   it('puts pc1 and pc2 in the same network after typing the octets', () => {
     const ip = { device: 'pc2', iface: 'eth0', field: 'ip' } as const;
-    const s = setOctet(ch1_01, setOctet(ch1_01, initialState(ch1_01), ip, 2, '1'), ip, 3, '20');
-    const nets = deviceNetworks(ch1_01, s);
+    const s = setOctet(ch1_01.inputs, setOctet(ch1_01.inputs, initialState(ch1_01), ip, 2, '1'), ip, 3, '20');
+    const nets = deviceNetworks(ch1_01, s.entries);
     expect(nets.get('pc1')).toEqual(['192.168.1.0/24']);
     expect(nets.get('pc2')).toEqual(nets.get('pc1'));
-    expect(deviceNetworks(ch1_01, initialState(ch1_01)).get('pc2')).toEqual([]);
+    expect(deviceNetworks(ch1_01, initialState(ch1_01).entries).get('pc2')).toEqual([]);
   });
   it('gives distinct colors to the networks on the board', () => {
     const colors = networkColors(['192.168.2.0/24', '192.168.1.0/24', '203.0.113.0/24']);

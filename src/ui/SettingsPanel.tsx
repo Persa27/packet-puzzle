@@ -1,11 +1,11 @@
-import type { Level } from '../levels/schema';
+import type { Scene } from '../game/scene';
 import type { SlotView } from '../game/slots';
 import type { SlotRef } from '../sim/types';
 import { deviceName, t } from '../i18n';
 import { OctetInput } from './OctetInput';
 
 interface Props {
-  level: Level;
+  scene: Scene;
   device: string | null;
   slots: SlotView[];
   onOctet: (ref: SlotRef, index: number, text: string) => void;
@@ -15,8 +15,8 @@ interface Props {
 
 const slotId = (r: SlotRef) => `${r.device}:${r.iface}:${r.field}`;
 
-export function SettingsPanel({ level, device, slots, onOctet, onPaste, onClose }: Props) {
-  const d = level.network.devices.find((x) => x.id === device);
+export function SettingsPanel({ scene, device, slots, onOctet, onPaste, onClose }: Props) {
+  const d = scene.network.devices.find((x) => x.id === device);
   const multiIface = (d?.interfaces.length ?? 0) > 1;
   const name = d ? deviceName(d.id, d.kind) : '';
   return (

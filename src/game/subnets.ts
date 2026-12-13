@@ -1,7 +1,7 @@
-import type { Level } from '../levels/schema';
+import type { Scene } from './scene';
 import { formatIPv4, maskToPrefix, parseIPv4, prefixMaskBits } from '../sim/ip';
 import { deviceSlots } from './slots';
-import type { PlayState } from './state';
+import type { Entries } from './state';
 
 /** '192.168.1.0/24', or null when ip or mask is missing or invalid. */
 export function networkKey(ip: string | undefined, mask: string | undefined): string | null {
@@ -13,11 +13,11 @@ export function networkKey(ip: string | undefined, mask: string | undefined): st
 }
 
 /** Device id → the networks its interfaces belong to, with the player's input applied (DHCP not applied). */
-export function deviceNetworks(level: Level, s: PlayState): Map<string, string[]> {
+export function deviceNetworks(scene: Scene, entries: Entries): Map<string, string[]> {
   const result = new Map<string, string[]>();
-  for (const d of level.network.devices) {
+  for (const d of scene.network.devices) {
     if (d.kind === 'switch') continue;
-    const views = d.kind === 'internet' ? [] : deviceSlots(level, s, d.id);
+    const views = d.kind === 'internet' ? [] : deviceSlots(scene, entries, d.id);
     const keys = new Set<string>();
     for (const i of d.interfaces) {
       const value = (field: 'ip' | 'mask') =>
