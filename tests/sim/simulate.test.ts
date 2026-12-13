@@ -166,3 +166,20 @@ describe('simulate (learner-facing failure reasons)', () => {
     });
   });
 });
+
+describe('simulate (reserved host addresses)', () => {
+  it('fails when the sender uses the network address', () => {
+    const r = simulate(lan(pc('pc1', { ip: '192.168.1.0', mask: M }), pc('pc2', { ip: '192.168.1.20', mask: M })), ping('192.168.1.20'));
+    expect(r.failure).toMatchObject({ at: 'pc1', reason: 'RESERVED_IP', slot: { device: 'pc1', iface: 'eth0', field: 'ip' } });
+  });
+  it('fails when the receiver uses the broadcast address', () => {
+    const r = simulate(lan(pc('pc1', { ip: '192.168.1.10', mask: M }), pc('pc2', { ip: '192.168.1.255', mask: M })), ping('192.168.1.255'));
+    expect(r.ok).toBe(false);
+    expect(r.failure).toMatchObject({ at: 'pc2', reason: 'RESERVED_IP', slot: { device: 'pc2', iface: 'eth0', field: 'ip' } });
+  });
+  it('accepts x.x.1.0 when the mask is /16', () => {
+    const M16 = '255.255.0.0';
+    const r = simulate(lan(pc('pc1', { ip: '192.168.1.0', mask: M16 }), pc('pc2', { ip: '192.168.1.20', mask: M16 })), ping('192.168.1.20'));
+    expect(r.ok).toBe(true);
+  });
+});

@@ -92,6 +92,8 @@ export const FAILURE_CODES = [
   'TTL_EXCEEDED',
   'PORT_CLOSED',
   'UNKNOWN_DESTINATION',
+  'RESERVED_IP',
+  'DEST_NO_IP',
 ] as const;
 
 export type FailureCode = (typeof FAILURE_CODES)[number];

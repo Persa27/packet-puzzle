@@ -87,6 +87,8 @@ export const ja: Record<string, string> = {
   'failure.TTL_EXCEEDED': 'パケットが同じところをぐるぐる回ってるよ。道案内（ルート）がループしてないかな？',
   'failure.PORT_CLOSED': '相手には届いたけど、そのサービスの入口（ポート）が開いてないみたい',
   'failure.UNKNOWN_DESTINATION': '宛先がよくわからないみたい',
+  'failure.RESERVED_IP': 'その番号は「ネットワークそのもの」か「全員あて」用で、機器には使えないよ。いちばん後ろの数字を変えてみよう',
+  'failure.DEST_NO_IP': '宛先の機器にまだ正しい住所（IP アドレス）がないみたい',
 
   'level.ch1-01.title': 'となりの PC と話そう',
   'hint.ch1-01.where': 'PC2 の吹き出しを見てみよう。IP アドレスとサブネットマスクがまだ「未設定」だね',

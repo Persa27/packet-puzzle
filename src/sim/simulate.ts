@@ -1,5 +1,5 @@
 import { resolveDhcp } from './dhcp';
-import { isPrivate, maskToPrefix, parseIPv4 } from './ip';
+import { isPrivate, maskToPrefix, parseIPv4, prefixMaskBits } from './ip';
 import { selectRoute } from './route';
 import { computeSegments, findHostsByIp, ifaceKey } from './segments';
 import type { Device, Direction, FailureCode, Flow, Hop, Layer, Network, Protocol, SimFailure, SimResult, SlotRef } from './types';
@@ -31,13 +31,23 @@ function fail(at: string, layer: Layer, reason: FailureCode, direction: Directio
 }
 
 /** Validates a host's address settings (sender, or receiver before it replies). Returns a failure, or null when usable. */
+/** True for the network address (host bits all 0) and the broadcast address (all 1). /31 and /32 have neither. */
+function isReservedHost(ip: string, prefix: number): boolean {
+  const n = parseIPv4(ip);
+  if (n === null || prefix >= 31) return false;
+  const host = (n & ~prefixMaskBits(prefix)) >>> 0;
+  return host === 0 || host === ~prefixMaskBits(prefix) >>> 0;
+}
+
 function checkAddress(device: Device, direction: Direction): SimFailure | null {
   const configured = device.interfaces.filter((i) => i.ip !== undefined || i.mask !== undefined);
   for (const i of configured) {
     const slot = (field: SlotRef['field']): SlotRef => ({ device: device.id, iface: i.id, field });
     if (i.ip === undefined || i.ip === '') return fail(device.id, 'L3', 'NO_IP', direction, slot('ip'));
     if (parseIPv4(i.ip) === null) return fail(device.id, 'L3', 'INVALID_IP', direction, slot('ip'));
-    if (i.mask === undefined || maskToPrefix(i.mask) === null) return fail(device.id, 'L3', 'INVALID_MASK', direction, slot('mask'));
+    const prefix = i.mask === undefined ? null : maskToPrefix(i.mask);
+    if (prefix === null) return fail(device.id, 'L3', 'INVALID_MASK', direction, slot('mask'));
+    if (isReservedHost(i.ip, prefix)) return fail(device.id, 'L3', 'RESERVED_IP', direction, slot('ip'));
   }
   if (configured.length === 0) {
     const first = device.interfaces[0];
