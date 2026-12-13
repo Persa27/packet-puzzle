@@ -60,3 +60,20 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /となりの PC と話そう/ })).toBeTruthy();
   });
 });
+
+describe('phone drawer', () => {
+  const level = (c: HTMLElement) => c.querySelector('.level')!;
+  it('starts closed and opens on card pick, device tap and send', async () => {
+    const { container } = render(<LevelScreen level={ch2_01} onExit={() => {}} />);
+    expect(level(container).classList.contains('panel-open')).toBe(false);
+    await userEvent.click(within(hand()).getByRole('button', { name: /192\.168\.1\.1$/ }));
+    expect(level(container).classList.contains('panel-open')).toBe(true);
+    await userEvent.click(within(panel()).getByRole('button', { name: '閉じる' }));
+    expect(level(container).classList.contains('panel-open')).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: /R1/ }));
+    expect(level(container).classList.contains('panel-open')).toBe(true);
+    await userEvent.click(within(panel()).getByRole('button', { name: '閉じる' }));
+    await send();
+    expect(level(container).classList.contains('panel-open')).toBe(true);
+  });
+});

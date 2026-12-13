@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import type { Level } from '../levels/schema';
 import { applyAttempt, moveCount } from '../levels/apply';
@@ -22,7 +22,19 @@ export function LevelScreen({ level, onExit }: Props) {
   const [state, setState] = useState<PlayState>(() => initialState(level));
   const [results, setResults] = useState<GoalResult[] | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
-  const [panelOpen, setPanelOpen] = useState(true);
+  // Phone only: the settings drawer. It opens when the player taps a device or picks a card.
+  const [panelOpen, setPanelOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const footRef = useRef<HTMLElement>(null);
+  // Phone layout: the settings drawer stops just above the hand, whose height varies.
+  useEffect(() => {
+    const foot = footRef.current;
+    const root = rootRef.current;
+    if (!foot || !root || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => root.style.setProperty('--foot-h', `${foot.offsetHeight}px`));
+    ro.observe(foot);
+    return () => ro.disconnect();
+  }, []);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   const selectedCard = level.hand.find((c) => c.id === state.selectedCard) ?? null;
@@ -59,13 +71,14 @@ export function LevelScreen({ level, onExit }: Props) {
     const net = applyAttempt(level, toAttempt(state));
     setResults(evaluateGoals(net, level.goals));
     setState((s) => ({ ...s, sends: s.sends + 1 }));
+    setPanelOpen(true); // phone: the result is in the drawer
   };
 
   const draggingCard = level.hand.find((c) => c.id === dragging);
 
   return (
     <DndContext sensors={sensors} onDragStart={(e) => setDragging(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
-      <div className={`level${panelOpen ? ' panel-open' : ''}`}>
+      <div ref={rootRef} className={`level${panelOpen ? ' panel-open' : ''}`}>
         <header className="level-head">
           <button type="button" className="back" onClick={onExit}>
             {t('ui.backToSelect')}
@@ -97,8 +110,12 @@ export function LevelScreen({ level, onExit }: Props) {
         <div className="level-log" aria-label={t('ui.log')}>
           <span>{t('ui.logSoon')}</span>
         </div>
-        <footer className="level-foot">
-          <Hand cards={handCards(level, state)} selected={state.selectedCard} onSelect={(id) => setState((s) => selectCard(s, id))} />
+        <footer ref={footRef} className="level-foot">
+          <Hand cards={handCards(level, state)} selected={state.selectedCard} onSelect={(id) => {
+              setState((s) => selectCard(s, id));
+              setPanelOpen(true);
+            }}
+          />
           <button type="button" className="send" onClick={onSend}>
             {t('ui.send')}
           </button>

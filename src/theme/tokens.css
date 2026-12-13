@@ -1,20 +1,37 @@
 :root {
-  /* Surface world (defense / story): white and pastel */
-  --bg: #f6f8ff;
+  /* Surface world: cloud white, night-circuit ink, signal violet */
+  --bg: #eef2ff;
+  --bg-dot: #d5ddff;
   --surface: #ffffff;
-  --ink: #23264a;
-  --ink-soft: #6b6f99;
-  --line: #c9cff0;
-  --accent: #5b7cff;
-  --ok: #22c55e;
-  --ng: #f05a7e;
-  --radius: 16px;
-  --shadow: 0 6px 20px rgba(60, 72, 140, 0.12);
+  --ink: #1f2350;
+  --ink-soft: #6a70a8;
+  --line: #c7d0f7;
+  --accent: #7a5cff;
+  --ok: #19b46b;
+  --ng: #ef4f7a;
+  --shadow: 0 8px 24px rgba(47, 56, 140, 0.12);
+  --font: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Yu Gothic UI', system-ui, sans-serif;
 
-  /* Card / slot colors by kind (design.md 5.1) */
+  /* Card and slot colors by kind (design.md 5.1) */
   --card-ip: #3b82f6;
   --card-mask: #6366f1;
   --card-gateway: #22c55e;
   --card-dns: #eab308;
   --card-dhcp: #ec4899;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--bg-dot) 1.2px, transparent 1.3px);
+  background-size: 22px 22px;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
 }

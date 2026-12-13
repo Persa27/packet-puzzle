@@ -1,9 +1,154 @@
+/* ---------- Level select ---------- */
+.select { max-width: 720px; margin: 0 auto; padding: 48px 20px; }
+.select-head h1 { font-size: clamp(40px, 7vw, 64px); font-weight: 800; margin: 0; letter-spacing: -0.01em; }
+.subtitle { margin: 12px 0 40px; color: var(--ink-soft); line-height: 1.7; max-width: 60ch; }
+.select h2 { font-size: 18px; margin: 0 0 12px; }
+.select-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.select-item {
+  width: 100%; display: flex; gap: 16px; align-items: baseline; text-align: left;
+  padding: 16px 20px; border: 2px solid var(--line); border-radius: 18px; background: var(--surface); cursor: pointer;
+}
+.select-item:hover { border-color: var(--accent); }
+.select-chapter { color: var(--ink-soft); font-size: 14px; min-width: 3em; }
+.select-title { font-weight: 700; font-size: 18px; }
+
+/* ---------- Level screen ---------- */
+.level {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'head head'
+    'board side'
+    'foot foot';
+}
+.level-head { grid-area: head; display: flex; align-items: center; gap: 16px; padding: 12px 20px; }
+.level-head h1 { font-size: 20px; margin: 0; }
+.back { border: none; background: none; color: var(--ink-soft); cursor: pointer; padding: 6px 0; }
+.back:hover { color: var(--accent); }
+.level-board { grid-area: board; min-height: 0; padding: 8px 16px; }
+.level-side { grid-area: side; min-height: 0; overflow: auto; padding: 8px 20px 8px 0; display: grid; gap: 14px; align-content: start; }
+.level-log { display: none; } /* trace log arrives in plan 3 */
+.level-foot {
+  grid-area: foot; display: flex; align-items: center; gap: 16px;
+  padding: 14px 20px; background: rgba(255, 255, 255, 0.85); border-top: 2px solid var(--line);
+  backdrop-filter: blur(6px);
+}
+
+/* ---------- Board ---------- */
 .board { width: 100%; height: 100%; display: block; }
-.board-link { stroke: var(--line); stroke-width: 4; stroke-linecap: round; }
+.board-link { stroke: var(--line); stroke-width: 5; stroke-linecap: round; }
 .board-device { cursor: pointer; outline: none; }
-.board-device .device-body { fill: var(--surface); stroke: var(--line); stroke-width: 2; }
+.board-device .device-body { fill: var(--surface); stroke: var(--line); stroke-width: 2.5; filter: drop-shadow(0 6px 10px rgba(47, 56, 140, 0.12)); }
+.board-device:hover .device-body { stroke: var(--accent); }
 .board-device.is-selected .device-body,
 .board-device:focus-visible .device-body { stroke: var(--accent); stroke-width: 4; }
-.board-device .net-ring { stroke-width: 5; opacity: 0.85; }
-.device-glyph { font: 700 15px system-ui, sans-serif; fill: var(--ink); pointer-events: none; }
-.device-label { font: 600 13px system-ui, sans-serif; fill: var(--ink-soft); pointer-events: none; }
+.board-device.is-over .device-body { fill: #f1edff; stroke: var(--accent); stroke-width: 4; }
+.device-hit { fill: transparent; }
+.board-device .net-ring { stroke-width: 6; opacity: 0.9; transition: stroke 200ms; }
+.device-glyph { font: 800 15px var(--font); fill: var(--ink); pointer-events: none; }
+.device-label { font: 700 13px var(--font); fill: var(--ink-soft); pointer-events: none; }
+
+/* ---------- Panels ---------- */
+.panel, .goals { background: var(--surface); border-radius: 20px; padding: 16px; box-shadow: var(--shadow); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; }
+.panel h2, .goals h2 { font-size: 16px; margin: 0 0 10px; }
+.panel-close { display: none; }
+.panel-note { color: var(--ink-soft); font-size: 14px; margin: 4px 0; }
+.slots { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.slot-row { display: flex; gap: 6px; align-items: stretch; }
+.slot-row .drop { flex: 1; }
+
+/* A slot is a socket: dashed outline in its kind's color. */
+.slot {
+  --kind: var(--line);
+  width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px;
+  padding: 10px 12px; border: 2px dashed var(--kind); border-radius: 12px; background: var(--surface);
+  text-align: left; cursor: pointer; transition: background 150ms, opacity 150ms;
+}
+.slot[data-filled='true'] { border-style: solid; background: color-mix(in srgb, var(--kind) 10%, white); }
+.slot-label { font-size: 12px; color: var(--ink-soft); }
+.slot-value { grid-column: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.slot-lock { grid-row: 1 / span 2; grid-column: 2; font-size: 12px; color: var(--ink-soft); }
+.slot:disabled { cursor: default; border-color: var(--line); background: #f6f7fd; }
+.slot[data-accepts='true'] { background: color-mix(in srgb, var(--kind) 16%, white); border-style: solid; }
+.slot[data-accepts='false'] { opacity: 0.4; }
+.drop.is-over .slot { background: color-mix(in srgb, var(--kind) 24%, white); border-style: solid; }
+.slot-remove { border: none; background: none; color: var(--ink-soft); font-size: 13px; cursor: pointer; padding: 0 6px; }
+.slot-remove:hover { color: var(--ng); }
+
+.goals ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.goal { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #f6f7fd; }
+.goal-flow { font-weight: 700; font-variant-numeric: tabular-nums; }
+.goal-flow small { color: var(--ink-soft); font-weight: 500; }
+.goal-status { font-size: 13px; color: var(--ink-soft); }
+.goal[data-met='true'] { background: color-mix(in srgb, var(--ok) 12%, white); }
+.goal[data-met='true'] .goal-status { color: var(--ok); font-weight: 700; }
+.goal[data-met='false'] .goal-status { color: var(--ng); font-weight: 700; }
+.goal-reason { font-size: 14px; line-height: 1.6; }
+
+/* ---------- Hand: cards are plugs ---------- */
+.hand { flex: 1; display: flex; gap: 12px; overflow-x: auto; padding: 6px 2px; min-height: 76px; align-items: center; }
+.hand-empty { color: var(--ink-soft); margin: 0; }
+.drag { display: inline-block; touch-action: none; }
+.drag.is-dragging { opacity: 0.35; }
+.card {
+  --kind: var(--card-ip);
+  position: relative; display: grid; gap: 2px; text-align: left; min-width: 150px;
+  padding: 10px 14px 10px 22px; border: none; border-radius: 14px; cursor: grab;
+  background: var(--surface); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--kind) 45%, white), 0 4px 10px rgba(47, 56, 140, 0.1);
+  transition: transform 120ms;
+}
+.card::before { /* the plug's colored tab */
+  content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 8px; border-radius: 0 6px 6px 0; background: var(--kind);
+}
+.card:hover { transform: translateY(-2px); }
+.card[aria-pressed='true'] { transform: translateY(-6px); box-shadow: inset 0 0 0 3px var(--kind), 0 10px 18px rgba(47, 56, 140, 0.18); }
+.card.is-overlay { cursor: grabbing; transform: rotate(-3deg); box-shadow: inset 0 0 0 3px var(--kind), 0 14px 26px rgba(47, 56, 140, 0.25); }
+.card-kind { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+.card-value { font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; }
+
+[data-kind='ip'], [data-field='ip'] { --kind: var(--card-ip); }
+[data-kind='mask'], [data-field='mask'] { --kind: var(--card-mask); }
+[data-kind='gateway'], [data-field='gateway'] { --kind: var(--card-gateway); }
+[data-kind='dns'], [data-field='dns'] { --kind: var(--card-dns); }
+[data-kind='dhcp'], [data-field='dhcp'] { --kind: var(--card-dhcp); }
+
+.send {
+  flex: none; padding: 16px 34px; border: none; border-radius: 999px; cursor: pointer;
+  background: var(--accent); color: white; font-weight: 800; font-size: 18px;
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.send:hover { filter: brightness(1.08); }
+.send:active { transform: translateY(1px); }
+
+/* ---------- Clear ---------- */
+.clear-banner {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10; width: min(360px, calc(100vw - 40px));
+  background: var(--surface); border-radius: 28px; padding: 32px 44px; text-align: center; box-shadow: 0 24px 60px rgba(47, 56, 140, 0.3);
+}
+.clear-title { font-size: 44px; font-weight: 800; margin: 0 0 4px; color: var(--accent); }
+.clear-banner button { white-space: nowrap; margin-top: 12px; padding: 10px 22px; border-radius: 999px; border: 2px solid var(--accent); background: white; cursor: pointer; font-weight: 700; }
+
+/* ---------- Phone: board on top, hand at the bottom, settings as a drawer ---------- */
+@media (max-width: 767px) {
+  .level {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'head' 'board' 'foot';
+  }
+  .level-head { padding: 10px 14px; }
+  .level-head h1 { font-size: 17px; }
+  .level-foot { position: relative; z-index: 6; flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 12px; }
+  .send { width: 100%; padding: 14px; }
+  .card { min-width: 132px; }
+  .level-side {
+    position: fixed; left: 0; right: 0; bottom: var(--foot-h, 150px); z-index: 5; max-height: 48vh;
+    padding: 14px 14px 20px; background: var(--bg); border-radius: 24px 24px 0 0;
+    box-shadow: 0 -12px 30px rgba(47, 56, 140, 0.2);
+    transform: translateY(calc(100% + var(--foot-h, 150px))); transition: transform 220ms ease-out;
+  }
+  .level.panel-open .level-side { transform: translateY(0); }
+  .panel-close { display: inline-block; border: none; background: #eef0fb; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+}
