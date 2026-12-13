@@ -5,6 +5,6 @@ export default defineConfig({
   plugins: [react()],
   base: '/packet-puzzle/',
   test: {
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
   },
 });

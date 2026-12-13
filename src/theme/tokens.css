@@ -1,0 +1,20 @@
+:root {
+  /* Surface world (defense / story): white and pastel */
+  --bg: #f6f8ff;
+  --surface: #ffffff;
+  --ink: #23264a;
+  --ink-soft: #6b6f99;
+  --line: #c9cff0;
+  --accent: #5b7cff;
+  --ok: #22c55e;
+  --ng: #f05a7e;
+  --radius: 16px;
+  --shadow: 0 6px 20px rgba(60, 72, 140, 0.12);
+
+  /* Card / slot colors by kind (design.md 5.1) */
+  --card-ip: #3b82f6;
+  --card-mask: #6366f1;
+  --card-gateway: #22c55e;
+  --card-dns: #eab308;
+  --card-dhcp: #ec4899;
+}
