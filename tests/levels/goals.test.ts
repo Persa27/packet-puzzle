@@ -3,6 +3,7 @@ import { evaluateGoals, isCleared, resolveFlow } from '../../src/levels/goals';
 import type { Network } from '../../src/sim/types';
 import { applyAttempt } from '../../src/levels/apply';
 import { fixtureLevel } from './fixture';
+import { dnsNet } from '../helpers/dnsNet';
 
 const empty = { inputs: [], tools: [] };
 
@@ -81,5 +82,12 @@ describe('resolveFlow', () => {
     expect(evaluateGoals(net(), [goal])[0]!.met).toBe(false);
     expect(evaluateGoals(net(), [goal])[0]!.result.failure?.reason).toBe('DEST_NO_IP');
     expect(evaluateGoals(net('192.168.1.20'), [goal])[0]!.met).toBe(true);
+  });
+});
+
+describe('goals by name', () => {
+  it('reaches a server by its host name through DNS', () => {
+    const [g] = evaluateGoals(dnsNet(), [{ flow: { from: 'pc1', to: 'shop.example', protocol: 'icmp' }, expect: 'reach' }]);
+    expect(g!.met).toBe(true);
   });
 });

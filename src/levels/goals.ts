@@ -1,4 +1,5 @@
 import { simulate } from '../sim/simulate';
+import { resolveName } from '../sim/dns';
 import { parseIPv4 } from '../sim/ip';
 import type { Flow, Network, SimFailure, SimResult } from '../sim/types';
 import { AttemptError, applyAttempt, energyUsed } from './apply';
@@ -10,11 +11,14 @@ export interface GoalResult {
   met: boolean;
 }
 
-/** A flow's `to` may name a device; it then means that device's current address. */
+/** A flow's `to` may be an address, a device id (its current address) or a host name (looked up by DNS). */
 export function resolveFlow(net: Network, flow: Flow): { flow: Flow } | { failure: SimFailure } {
   if (parseIPv4(flow.to) !== null) return { flow };
   const device = net.devices.find((d) => d.id === flow.to);
-  if (!device) return { flow };
+  if (!device) {
+    const named = resolveName(net, flow.from, flow.to);
+    return 'ip' in named ? { flow: { ...flow, to: named.ip } } : named;
+  }
   const ip = device.interfaces.find((i) => i.ip !== undefined && parseIPv4(i.ip) !== null)?.ip;
   if (ip !== undefined) return { flow: { ...flow, to: ip } };
   const iface = device.interfaces[0];

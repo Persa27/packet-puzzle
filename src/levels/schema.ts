@@ -37,6 +37,8 @@ export const NetworkSchema: z.ZodType<Network> = z.object({
         .optional(),
       nat: z.object({ inside: z.array(z.string()), outside: z.string() }).optional(),
       services: z.array(z.object({ protocol: ProtocolSchema, port: z.number() })).optional(),
+      hostname: z.string().optional(),
+      dnsRecords: z.record(z.string(), z.string()).optional(),
     }),
   ),
   links: z.array(z.object({ a: LinkEndSchema, b: LinkEndSchema })),

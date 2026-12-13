@@ -50,6 +50,10 @@ export interface Device {
   dhcpServer?: DhcpServerConfig;
   nat?: NatConfig;
   services?: Service[];
+  /** A name such as 'shop.example', for devices reached by name. */
+  hostname?: string;
+  /** name → IPv4, on DNS servers */
+  dnsRecords?: Record<string, string>;
 }
 
 export interface LinkEnd {
@@ -94,6 +98,9 @@ export const FAILURE_CODES = [
   'UNKNOWN_DESTINATION',
   'RESERVED_IP',
   'DEST_NO_IP',
+  'NO_DNS',
+  'DNS_UNREACHABLE',
+  'NAME_NOT_FOUND',
 ] as const;
 
 export type FailureCode = (typeof FAILURE_CODES)[number];

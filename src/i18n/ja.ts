@@ -87,6 +87,9 @@ export const ja: Record<string, string> = {
   'failure.UNKNOWN_DESTINATION': '宛先がよくわからないみたい',
   'failure.RESERVED_IP': 'その番号は「ネットワークそのもの」か「全員あて」用で、機器には使えないよ。いちばん後ろの数字を変えてみよう',
   'failure.DEST_NO_IP': '宛先の機器にまだ正しい住所（IP アドレス）がないみたい',
+  'failure.NO_DNS': '名前から住所を調べる「DNS サーバー」が設定されていないよ',
+  'failure.DNS_UNREACHABLE': 'DNS サーバーまで届かなくて、名前から住所を調べられないよ',
+  'failure.NAME_NOT_FOUND': 'DNS サーバーがその名前を知らないみたい',
 
   'level.ch1-01.title': 'となりの PC と話そう',
   'hint.ch1-01.where': 'PC2 の IP アドレスを見てみよう。192.168 のうしろの 2 つが空欄だね',
