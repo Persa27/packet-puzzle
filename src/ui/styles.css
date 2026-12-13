@@ -91,7 +91,7 @@
 /* ---------- Hand: cards are plugs ---------- */
 .hand { flex: 1; display: flex; gap: 12px; overflow-x: auto; padding: 6px 2px; min-height: 76px; align-items: center; }
 .hand-empty { color: var(--ink-soft); margin: 0; }
-.drag { display: inline-block; touch-action: none; }
+.drag { display: inline-block; touch-action: pan-x; -webkit-user-select: none; user-select: none; }
 .drag.is-dragging { opacity: 0.35; }
 .card {
   --kind: var(--card-ip);

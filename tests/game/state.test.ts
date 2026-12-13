@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { initialState, place, removeFrom, selectCard, handCards, cardAt, toAttempt } from '../../src/game/state';
+import { initialState, place, removeFrom, selectCard, handCards, cardAt, toAttempt, dropTarget } from '../../src/game/state';
+import { ch2_01 } from '../../src/levels/samples/ch2-01';
 import { ch1_01 } from '../../src/levels/samples/ch1-01';
 import type { PlayState } from '../../src/game/state';
 
@@ -25,9 +26,13 @@ describe('play state', () => {
   });
 
   it('moving a card frees its old slot', () => {
-    let s = ok(place(ch1_01, initialState(ch1_01), 'mask-24', mask));
-    const other = { device: 'pc2', iface: 'eth0', field: 'mask' } as const;
-    s = ok(place(ch1_01, s, 'mask-24', other));
+    const pc1Gw = { device: 'pc1', iface: 'eth0', field: 'gateway' } as const;
+    const pc2Gw = { device: 'pc2', iface: 'eth0', field: 'gateway' } as const;
+    const level = { ...ch1_01, hand: [...ch1_01.hand, { id: 'gw', kind: 'gateway' as const, value: '192.168.1.1' }] };
+    let s = ok(place(level, initialState(level), 'gw', pc1Gw));
+    s = ok(place(level, s, 'gw', pc2Gw));
+    expect(cardAt(s, pc1Gw)).toBeNull();
+    expect(cardAt(s, pc2Gw)).toBe('gw');
     expect(s.placements).toHaveLength(1);
   });
 
@@ -63,5 +68,31 @@ describe('play state', () => {
     const a = toAttempt(s);
     expect(new Set(a.placements.map((p) => p.card)).size).toBe(a.placements.length);
     expect(a.tools).toEqual([]);
+  });
+});
+
+describe('dropTarget (card dropped on a device)', () => {
+  it('picks the empty slot of the card kind', () => {
+    expect(dropTarget(ch2_01, initialState(ch2_01), 'gw-router', 'pc1')).toEqual({ device: 'pc1', iface: 'eth0', field: 'gateway' });
+  });
+  it('replaces a card the player placed there', () => {
+    const s = ok(place(ch2_01, initialState(ch2_01), 'gw-self', { device: 'pc1', iface: 'eth0', field: 'gateway' }));
+    expect(dropTarget(ch2_01, s, 'gw-router', 'pc1')).toEqual({ device: 'pc1', iface: 'eth0', field: 'gateway' });
+  });
+  it('never overwrites a value that came with the level', () => {
+    expect(dropTarget(ch2_01, initialState(ch2_01), 'gw-self', 'server')).toBeNull();
+  });
+  it('returns null for locked or slotless devices', () => {
+    expect(dropTarget(ch2_01, initialState(ch2_01), 'gw-self', 'r1')).toBeNull();
+    expect(dropTarget(ch2_01, initialState(ch2_01), 'gw-self', 'internet')).toBeNull();
+  });
+});
+
+describe('place guards', () => {
+  it('refuses router slots and slots that do not exist', () => {
+    const s0 = initialState(ch2_01);
+    expect(place(ch2_01, s0, 'gw-router', { device: 'r1', iface: 'wan', field: 'gateway' })).toEqual({ ok: false, reason: 'LOCKED' });
+    expect(place(ch2_01, s0, 'gw-router', { device: 'pc1', iface: 'eth9', field: 'gateway' })).toEqual({ ok: false, reason: 'UNKNOWN_SLOT' });
+    expect(place(ch2_01, s0, 'gw-router', { device: 'nope', iface: 'eth0', field: 'gateway' })).toEqual({ ok: false, reason: 'UNKNOWN_SLOT' });
   });
 });

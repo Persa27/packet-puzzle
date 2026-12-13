@@ -77,3 +77,16 @@ describe('phone drawer', () => {
     expect(level(container).classList.contains('panel-open')).toBe(true);
   });
 });
+
+describe('results after an edit', () => {
+  it('clears the result when a card is removed', async () => {
+    render(<LevelScreen level={ch1_01} onExit={() => {}} />);
+    await put('192.168.1.20', 'IP アドレス');
+    await put('255.255.255.0', 'サブネットマスク');
+    await send();
+    expect(screen.getByText('クリア！')).toBeTruthy();
+    await userEvent.click(within(panel()).getByRole('button', { name: /外す（IP アドレス）/ }));
+    expect(screen.queryByText('クリア！')).toBeNull();
+    expect(within(goals()).getByText('送信して確かめよう')).toBeTruthy();
+  });
+});

@@ -58,7 +58,7 @@ export function Board({ level, state, onSelectDevice }: Props) {
   const colors = networkColors([...nets.values()].flat());
 
   return (
-    <svg ref={svgRef} className="board" viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} role="group" aria-label="network">
+    <svg ref={svgRef} className="board" viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} role="group" aria-label={t('ui.board')}>
       {level.network.links.map((l, i) => {
         const a = pos(l.a.device);
         const b = pos(l.b.device);
@@ -102,7 +102,10 @@ function DeviceNode({ device: d, pos: p, colors, selected, onSelect }: NodeProps
       transform={`translate(${p.x} ${p.y})`}
       onClick={() => onSelect(d.id)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') onSelect(d.id);
+        if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+          e.preventDefault();
+          onSelect(d.id);
+        }
       }}
     >
       {/* Drop target. It sits inside the <g>: dnd-kit undoes an element's own CSS transform when

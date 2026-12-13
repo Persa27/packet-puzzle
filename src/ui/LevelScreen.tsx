@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import type { Level } from '../levels/schema';
 import { applyAttempt, moveCount } from '../levels/apply';
 import { evaluateGoals, type GoalResult } from '../levels/goals';
-import { handCards, initialState, place, removeFrom, selectCard, selectDevice, toAttempt, type PlayState } from '../game/state';
+import { dropTarget, handCards, initialState, place, removeFrom, selectCard, selectDevice, toAttempt, type PlayState } from '../game/state';
 import { deviceSlots } from '../game/slots';
 import type { SlotRef } from '../sim/types';
 import { t } from '../i18n';
@@ -35,7 +35,12 @@ export function LevelScreen({ level, onExit }: Props) {
     ro.observe(foot);
     return () => ro.disconnect();
   }, []);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  // Mouse: a 6px move starts a drag. Touch: press and hold, so a swipe still scrolls the hand.
+  const phone = usePhone();
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
+  );
 
   const selectedCard = level.hand.find((c) => c.id === state.selectedCard) ?? null;
   const cleared = results !== null && results.every((r) => r.met);
@@ -51,11 +56,12 @@ export function LevelScreen({ level, onExit }: Props) {
   };
 
   const dropOnDevice = (cardId: string, device: string) => {
-    const card = level.hand.find((c) => c.id === cardId);
-    const candidates = deviceSlots(level, state, device).filter((s) => !s.locked && s.ref.field === card?.kind);
-    const target = candidates.find((s) => s.value === undefined) ?? candidates[0];
-    if (target) putCard(cardId, target.ref);
-    else setState((s) => selectDevice(s, device));
+    const target = dropTarget(level, state, cardId, device);
+    if (target) putCard(cardId, target);
+    else {
+      setState((s) => selectDevice(s, device));
+      setPanelOpen(true);
+    }
   };
 
   const onDragEnd = (e: DragEndEvent) => {
@@ -95,7 +101,7 @@ export function LevelScreen({ level, onExit }: Props) {
             }}
           />
         </div>
-        <aside className="level-side">
+        <aside className="level-side" inert={phone && !panelOpen}>
           <SettingsPanel
             level={level}
             device={state.selectedDevice}
@@ -124,7 +130,7 @@ export function LevelScreen({ level, onExit }: Props) {
           <div className="clear-banner" role="status">
             <p className="clear-title">{t('ui.cleared')}</p>
             <p>{t('ui.moves', { moves: moveCount(toAttempt(state)), par: level.par })}</p>
-            <button type="button" onClick={onExit}>
+            <button type="button" autoFocus onClick={onExit}>
               {t('ui.backToSelect')}
             </button>
           </div>
@@ -140,4 +146,18 @@ export function LevelScreen({ level, onExit }: Props) {
       </DragOverlay>
     </DndContext>
   );
+}
+
+/** True at phone widths, where the settings panel is a drawer. */
+function usePhone(): boolean {
+  const query = '(max-width: 767px)';
+  const [phone, setPhone] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof matchMedia === 'undefined') return;
+    const m = matchMedia(query);
+    const on = () => setPhone(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return phone;
 }

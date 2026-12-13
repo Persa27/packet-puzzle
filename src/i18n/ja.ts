@@ -7,6 +7,7 @@ export const ja: Record<string, string> = {
   'ui.chapter': '{n} 章',
   'ui.send': '送信',
   'ui.hand': '手札',
+  'ui.board': 'ネットワーク',
   'ui.handEmpty': '手札はすべて使いました',
   'ui.settings': '設定',
   'ui.selectDevice': '盤面の機器を選ぶと、設定が表示されます',
@@ -25,8 +26,6 @@ export const ja: Record<string, string> = {
   'ui.backToSelect': 'レベル選択へ',
   'ui.log': 'ログ',
   'ui.logSoon': '（経路の記録はここに表示されます）',
-  'ui.selectedCard': '選んだカード: {value}',
-  'ui.tapSlot': '置きたいスロットをタップしてね',
 
   'goal.reach': '届く',
   'goal.block': '届かない',

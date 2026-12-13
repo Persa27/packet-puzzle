@@ -20,9 +20,10 @@ export function parseDropKey(key: string): { slot: SlotRef } | { device: string 
 
 /** Makes a hand card draggable. A short move (< 6px) still counts as a tap. */
 export function Draggable({ id, children }: { id: string; children: ReactNode }) {
-  const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id });
+  // dnd-kit's aria attributes describe keyboard dragging, which is not offered: tap-to-place is the keyboard route.
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id });
   return (
-    <span ref={setNodeRef} {...listeners} {...attributes} role={undefined} tabIndex={undefined} className={`drag${isDragging ? ' is-dragging' : ''}`}>
+    <span ref={setNodeRef} {...listeners} className={`drag${isDragging ? ' is-dragging' : ''}`}>
       {children}
     </span>
   );
