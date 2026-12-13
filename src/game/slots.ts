@@ -22,6 +22,8 @@ function baseValue(i: Interface, field: SlotField): string | undefined {
 export function deviceSlots(scene: Scene, entries: Entries, device: string): SlotView[] {
   const d = scene.network.devices.find((x) => x.id === device);
   if (!d || d.kind === 'switch' || d.kind === 'internet') return [];
+  // A device known by name keeps its address hidden: finding it is DNS's job.
+  if (d.hostname !== undefined) return [];
 
   const views: SlotView[] = [];
   for (const i of d.interfaces) {

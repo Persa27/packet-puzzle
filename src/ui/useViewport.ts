@@ -55,12 +55,19 @@ export function useViewport(base: Box, max: { w: number; h: number } = MAX_VIEW)
     onPointerDown: (e: PointerEvent<SVGSVGElement>) => {
       if ((e.target as Element).closest?.('input, button')) return;
       stopAnim();
+      // Keep getting this pointer's moves and its release even outside the board.
+      e.currentTarget.setPointerCapture?.(e.pointerId);
       pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       pinch.current = null;
     },
     onPointerMove: (e: PointerEvent<SVGSVGElement>) => {
       const last = pointers.current.get(e.pointerId);
       if (!last) return;
+      // A mouse whose button came up somewhere we did not hear about is no longer dragging.
+      if (e.pointerType === 'mouse' && e.buttons === 0) {
+        pointers.current.delete(e.pointerId);
+        return;
+      }
       const now = { x: e.clientX, y: e.clientY };
       pointers.current.set(e.pointerId, now);
       if (pointers.current.size >= 2) {
@@ -77,6 +84,10 @@ export function useViewport(base: Box, max: { w: number; h: number } = MAX_VIEW)
       setView((v) => ({ ...v, centre: { x: cx - (now.x - last.x) * u, y: cy - (now.y - last.y) * u } }));
     },
     onPointerUp: (e: PointerEvent<SVGSVGElement>) => {
+      pointers.current.delete(e.pointerId);
+      pinch.current = null;
+    },
+    onLostPointerCapture: (e: PointerEvent<SVGSVGElement>) => {
       pointers.current.delete(e.pointerId);
       pinch.current = null;
     },

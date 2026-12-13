@@ -62,4 +62,11 @@ describe('reachability with a borrowed address', () => {
     const p = progress({ weapons: ['gateway'], entries: { ...typed, 'pc2:eth0:ip': ['192', '168', '2', '20'] } });
     expect(reachability(world, p).get('pc2')!.ok).toBe(false);
   });
+  it('says where the packet went instead, and blames the borrowed address', () => {
+    const p = progress({ weapons: ['gateway'], entries: { ...typed, 'pc2:eth0:ip': ['192', '168', '2', '20'] } });
+    const r = reachability(world, p).get('pc2')!;
+    expect(r.result.ok).toBe(false);
+    expect(r.result.failure).toMatchObject({ at: 'pc3', reason: 'ADDRESS_ELSEWHERE', slot: { device: 'pc2', iface: 'eth0', field: 'ip' } });
+    expect(r.result.trace.every((h) => h.direction === 'request')).toBe(true);
+  });
 });

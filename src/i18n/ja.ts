@@ -94,6 +94,7 @@ export const ja: Record<string, string> = {
   'failure.NO_DNS': '名前から住所を調べる「DNS サーバー」が設定されていないよ',
   'failure.DNS_UNREACHABLE': 'DNS サーバーまで届かなくて、名前から住所を調べられないよ',
   'failure.NAME_NOT_FOUND': 'DNS サーバーがその名前を知らないみたい',
+  'failure.ADDRESS_ELSEWHERE': 'その住所はもう別の機器が使っているよ。パケットはそっちに届いちゃった',
 
   'level.ch1-01.title': 'となりの PC と話そう',
   'hint.ch1-01.where': 'PC2 の IP アドレスを見てみよう。192.168 のうしろの 2 つが空欄だね',

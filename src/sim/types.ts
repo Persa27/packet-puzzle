@@ -101,6 +101,8 @@ export const FAILURE_CODES = [
   'NO_DNS',
   'DNS_UNREACHABLE',
   'NAME_NOT_FOUND',
+  /** the packet arrived, but at another device that has the same address */
+  'ADDRESS_ELSEWHERE',
 ] as const;
 
 export type FailureCode = (typeof FAILURE_CODES)[number];

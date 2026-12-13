@@ -1,5 +1,5 @@
 import { evaluateGoals } from '../levels/goals';
-import type { SimResult } from '../sim/types';
+import type { Device, SimResult } from '../sim/types';
 import { INCOME_DIVISOR } from './balance';
 import { isOnline, simNetwork, visibleDevices } from './scene';
 import type { Progress, World } from './schema';
@@ -44,12 +44,33 @@ export function reachability(world: World, p: Progress): Map<string, Reach> {
       // The packet must arrive at this device, not at another one that has the same address.
       const deliveredTo = g.result.trace.find((h) => h.direction === 'request' && h.event === 'deliver')?.device;
       const ok = g.met && deliveredTo === d.id;
-      const r: Reach = { device: d.id, origin, ok, result: g.result, points: ok ? routePoints(g.result) : 0 };
+      const result = g.met && deliveredTo && deliveredTo !== d.id ? deliveredElsewhere(g.result, d, deliveredTo) : g.result;
+      const r: Reach = { device: d.id, origin, ok, result, points: ok ? routePoints(g.result) : 0 };
       if (!best || (r.ok && (!best.ok || r.points > best.points))) best = r;
     }
     if (best) out.set(d.id, best);
   }
   return out;
+}
+
+/**
+ * The packet arrived, but at another device that has the address the target was given: show it stopping
+ * there, and blame the target's address.
+ */
+function deliveredElsewhere(result: SimResult, target: Device, at: string): SimResult {
+  const end = result.trace.findIndex((h) => h.direction === 'request' && h.event === 'deliver');
+  const iface = target.interfaces.find((i) => i.ip !== undefined) ?? target.interfaces[0];
+  return {
+    ok: false,
+    trace: result.trace.slice(0, end + 1),
+    failure: {
+      at,
+      layer: 'L3',
+      reason: 'ADDRESS_ELSEWHERE',
+      direction: 'request',
+      ...(iface ? { slot: { device: target.id, iface: iface.id, field: 'ip' as const } } : {}),
+    },
+  };
 }
 
 export function incomePerSecond(reach: Map<string, Reach>): number {

@@ -75,4 +75,13 @@ describe('panning and zooming', () => {
     fireEvent.pointerUp(svg, { pointerId: 2 });
     expect(box(svg)).toEqual(moved);
   });
+  it('stops a mouse drag whose button was released outside the board', () => {
+    const { container } = board();
+    const svg = container.querySelector('svg')!;
+    fireEvent.pointerDown(svg, { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 100, clientY: 100 });
+    // The button comes up over the side panel: the board never hears pointerup.
+    const before = box(svg);
+    fireEvent.pointerMove(svg, { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 180, clientY: 100 });
+    expect(box(svg)).toEqual(before);
+  });
 });

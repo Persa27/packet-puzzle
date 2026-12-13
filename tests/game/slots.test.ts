@@ -56,4 +56,8 @@ describe('bubbleInfo', () => {
     const scene = { ...ch2_01, network: net };
     expect(lines(bubbleInfo(scene, initialEntries(ch2_01.inputs), 'server'))).toEqual([{ iface: 'eth0', lines: [['name', 'shop.example', false]] }]);
   });
+  it('lists no settings for a device known by name, so its address stays hidden', () => {
+    const net = { ...ch2_01.network, devices: ch2_01.network.devices.map((d) => (d.id === 'server' ? { ...d, hostname: 'shop.example' } : d)) };
+    expect(deviceSlots({ ...ch2_01, network: net }, initialEntries(ch2_01.inputs), 'server')).toEqual([]);
+  });
 });
