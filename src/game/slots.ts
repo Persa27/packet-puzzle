@@ -57,3 +57,38 @@ export function deviceSlots(level: Level, s: PlayState, device: string): SlotVie
   }
   return views;
 }
+
+export type BubbleField = 'ip' | 'mask' | 'gateway' | 'dns' | 'dhcp';
+export interface BubbleBlock {
+  iface: string;
+  /** [field, value]; null means the slot is shown but still empty */
+  lines: [BubbleField, string | null][];
+}
+
+/** What a device's speech bubble on the board says: its network settings, per interface. */
+export function bubbleInfo(level: Level, s: PlayState, device: string): BubbleBlock[] {
+  const d = level.network.devices.find((x) => x.id === device);
+  if (!d || d.kind === 'switch') return [];
+  if (d.kind === 'internet') {
+    return d.interfaces.map((i) => ({
+      iface: i.id,
+      lines: [
+        ['ip', i.ip ?? null],
+        ['mask', i.mask ?? null],
+      ],
+    }));
+  }
+  const views = deviceSlots(level, s, device);
+  return d.interfaces.map((i) => {
+    const mine = views.filter((v) => v.ref.iface === i.id);
+    const lines: [BubbleField, string | null][] = [];
+    for (const v of mine) {
+      const value = v.value ?? null;
+      // Routers list only what they have; hosts also show empty ip/mask/gateway so the player sees the gap.
+      if (d.kind === 'router' && value === null) continue;
+      if (v.ref.field === 'dhcp' && value === null) continue;
+      lines.push([v.ref.field, value]);
+    }
+    return { iface: i.id, lines };
+  });
+}

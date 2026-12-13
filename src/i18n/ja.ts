@@ -27,6 +27,22 @@ export const ja: Record<string, string> = {
   'ui.log': 'ログ',
   'ui.logSoon': '（経路の記録はここに表示されます）',
 
+  'protocol.icmp': 'ping',
+  'protocol.http': 'Web（HTTP）',
+  'protocol.https': 'Web（HTTPS）',
+  'protocol.ftp': 'ファイル転送（FTP）',
+  'protocol.ssh': 'リモート操作（SSH）',
+  'protocol.dns': '名前解決（DNS）',
+
+  'bubble.ip': 'IP',
+  'bubble.mask': 'マスク',
+  'bubble.gateway': 'ゲートウェイ',
+  'bubble.dns': 'DNS',
+  'bubble.dhcp': 'DHCP で自動設定',
+  'bubble.unset': '未設定',
+  'iface.lan': '内側（LAN）',
+  'iface.wan': '外側（WAN）',
+
   'goal.reach': '届く',
   'goal.block': '届かない',
 

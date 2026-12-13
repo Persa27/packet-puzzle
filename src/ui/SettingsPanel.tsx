@@ -1,7 +1,7 @@
 import type { Card, Level } from '../levels/schema';
 import type { SlotView } from '../game/slots';
 import type { SlotRef } from '../sim/types';
-import { t } from '../i18n';
+import { deviceName, t } from '../i18n';
 import { Droppable, slotKey } from './dnd';
 
 interface Props {
@@ -20,7 +20,7 @@ export function SettingsPanel({ level, device, slots, selectedCard, onSlot, onCl
   return (
     <section className="panel" aria-label={t('ui.settings')}>
       <header className="panel-head">
-        <h2>{d ? `${d.id.toUpperCase()}（${t(`device.${d.kind}`)}）` : t('ui.settings')}</h2>
+        <h2>{d ? deviceName(d.id, d.kind) : t('ui.settings')}</h2>
         {onClose && (
           <button type="button" className="panel-close" onClick={onClose}>
             {t('ui.close')}

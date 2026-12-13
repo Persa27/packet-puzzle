@@ -47,8 +47,54 @@
 .board-device.is-over .device-body { fill: #f1edff; stroke: var(--accent); stroke-width: 4; }
 .device-hit { fill: transparent; }
 .board-device .net-ring { stroke-width: 6; opacity: 0.9; transition: stroke 200ms; }
-.device-glyph { font: 800 15px var(--font); fill: var(--ink); pointer-events: none; }
-.device-label { font: 700 13px var(--font); fill: var(--ink-soft); pointer-events: none; }
+.device-name { font: 800 15px var(--font); fill: var(--ink); pointer-events: none; }
+
+/* ---------- Speech bubbles: each device's network settings, floating gently ---------- */
+.bubble-slot { pointer-events: none; overflow: visible; }
+.bubble-wrap { width: 100%; height: 100%; display: flex; }
+.bubble-wrap.side-top { flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 12px; }
+.bubble-wrap.side-bottom { flex-direction: column; justify-content: flex-start; align-items: center; padding-top: 12px; }
+.bubble-wrap.side-right { align-items: center; padding-left: 12px; }
+.bubble {
+  --bubble-accent: var(--line);
+  position: relative;
+  max-width: 100%;
+  padding: 7px 10px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 2px solid var(--bubble-accent);
+  box-shadow: 0 6px 14px rgba(47, 56, 140, 0.14);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
+  white-space: nowrap;
+  animation: bubble-float 3.2s ease-in-out infinite;
+}
+/* The tail points at the device: down from a bubble above it, left from a bubble beside it. */
+.bubble::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: var(--surface);
+  border: 2px solid var(--bubble-accent);
+  border-top: none;
+  border-left: none;
+}
+.side-top .bubble::after { left: calc(50% - 6px); bottom: -7px; transform: rotate(45deg); }
+.side-bottom .bubble::after { left: calc(50% - 6px); top: -7px; transform: rotate(225deg); }
+.side-right .bubble::after { left: -7px; top: calc(50% - 6px); transform: rotate(135deg); }
+.bubble-block + .bubble-block { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); }
+.bubble-iface { font-weight: 700; color: var(--ink-soft); font-size: 12.5px; }
+.bubble-line { display: flex; gap: 6px; }
+.bubble-label { color: var(--ink-soft); }
+.bubble-value { font-weight: 700; font-variant-numeric: tabular-nums; }
+.bubble-value.is-unset { font-weight: 500; color: var(--ng); }
+@keyframes bubble-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
 
 /* ---------- Panels ---------- */
 .panel, .goals { background: var(--surface); border-radius: 20px; padding: 16px; box-shadow: var(--shadow); }
@@ -81,7 +127,7 @@
 .goals ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .goal { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #f6f7fd; }
 .goal-flow { font-weight: 700; font-variant-numeric: tabular-nums; }
-.goal-flow small { color: var(--ink-soft); font-weight: 500; }
+.goal-flow small { color: var(--ink-soft); font-weight: 500; white-space: nowrap; }
 .goal-status { font-size: 13px; color: var(--ink-soft); }
 .goal[data-met='true'] { background: color-mix(in srgb, var(--ok) 12%, white); }
 .goal[data-met='true'] .goal-status { color: var(--ok); font-weight: 700; }

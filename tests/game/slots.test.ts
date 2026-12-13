@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deviceSlots } from '../../src/game/slots';
+import { bubbleInfo, deviceSlots } from '../../src/game/slots';
 import { initialState, place } from '../../src/game/state';
 import { ch1_01 } from '../../src/levels/samples/ch1-01';
 import { ch2_01 } from '../../src/levels/samples/ch2-01';
@@ -32,5 +32,24 @@ describe('deviceSlots', () => {
   it('has no slots for switches and the internet', () => {
     expect(deviceSlots(ch1_01, initialState(ch1_01), 'sw')).toEqual([]);
     expect(deviceSlots(ch2_01, initialState(ch2_01), 'internet')).toEqual([]);
+  });
+});
+
+describe('bubbleInfo', () => {
+  it('lists ip, mask and gateway of a host, with placed cards applied', () => {
+    const r = place(ch1_01, initialState(ch1_01), 'ip-1-20', { device: 'pc2', iface: 'eth0', field: 'ip' });
+    if (!r.ok) throw new Error();
+    expect(bubbleInfo(ch1_01, r.state, 'pc2')).toEqual([
+      { iface: 'eth0', lines: [['ip', '192.168.1.20'], ['mask', null], ['gateway', null]] },
+    ]);
+  });
+  it('shows each router interface, gateway only where set', () => {
+    expect(bubbleInfo(ch2_01, initialState(ch2_01), 'r1')).toEqual([
+      { iface: 'lan', lines: [['ip', '192.168.1.1'], ['mask', '255.255.255.0']] },
+      { iface: 'wan', lines: [['ip', '203.0.113.2'], ['mask', '255.255.255.0'], ['gateway', '203.0.113.1']] },
+    ]);
+  });
+  it('has nothing for a switch', () => {
+    expect(bubbleInfo(ch1_01, initialState(ch1_01), 'sw')).toEqual([]);
   });
 });

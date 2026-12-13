@@ -23,6 +23,7 @@ describe('playing a level', () => {
     render(<LevelScreen level={ch1_01} onExit={() => {}} />);
     expect(within(goals()).getByText(/PC1 → 192\.168\.1\.20/)).toBeTruthy();
     expect(within(goals()).getByText('送信して確かめよう')).toBeTruthy();
+    expect(within(goals()).getByText('ping')).toBeTruthy();
   });
 
   it('sending with empty slots shows an unmet goal and a reason', async () => {
@@ -70,7 +71,7 @@ describe('phone drawer', () => {
     expect(level(container).classList.contains('panel-open')).toBe(true);
     await userEvent.click(within(panel()).getByRole('button', { name: '閉じる' }));
     expect(level(container).classList.contains('panel-open')).toBe(false);
-    await userEvent.click(screen.getByRole('button', { name: /R1/ }));
+    await userEvent.click(screen.getByRole('button', { name: /ルーター1/ }));
     expect(level(container).classList.contains('panel-open')).toBe(true);
     await userEvent.click(within(panel()).getByRole('button', { name: '閉じる' }));
     await send();

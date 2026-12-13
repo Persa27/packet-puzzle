@@ -111,7 +111,7 @@ export function LevelScreen({ level, onExit }: Props) {
             onClear={(ref) => update(removeFrom(state, ref))}
             onClose={() => setPanelOpen(false)}
           />
-          <Goals goals={level.goals} results={results} />
+          <Goals level={level} goals={level.goals} results={results} />
         </aside>
         <div className="level-log" aria-label={t('ui.log')}>
           <span>{t('ui.logSoon')}</span>

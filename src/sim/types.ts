@@ -1,5 +1,6 @@
 export type DeviceKind = 'pc' | 'server' | 'router' | 'switch' | 'internet' | 'camera';
-export type Protocol = 'icmp' | 'http' | 'https' | 'ftp' | 'ssh' | 'dns';
+export const PROTOCOLS = ['icmp', 'http', 'https', 'ftp', 'ssh', 'dns'] as const;
+export type Protocol = (typeof PROTOCOLS)[number];
 
 export interface Interface {
   id: string;

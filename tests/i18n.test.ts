@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { t, ja } from '../src/i18n';
-import { FAILURE_CODES } from '../src/sim/types';
+import { t, ja, deviceName } from '../src/i18n';
+import { FAILURE_CODES, PROTOCOLS } from '../src/sim/types';
 import { levels } from '../src/levels';
 
 describe('t', () => {
@@ -27,5 +27,19 @@ describe('catalog coverage', () => {
       expect(ja[l.title], l.title).toBeDefined();
       for (const h of l.hints) for (const k of [h.where, h.concept, h.action]) expect(ja[k], k).toBeDefined();
     }
+  });
+});
+
+describe('Japanese names', () => {
+  it('names devices in Japanese', () => {
+    expect(deviceName('pc1', 'pc')).toBe('PC1');
+    expect(deviceName('r1', 'router')).toBe('ルーター1');
+    expect(deviceName('sw', 'switch')).toBe('スイッチ');
+    expect(deviceName('internet', 'internet')).toBe('インターネット');
+    expect(deviceName('server', 'server')).toBe('サーバー');
+    expect(deviceName('cam2', 'camera')).toBe('カメラ2');
+  });
+  it('names every protocol', () => {
+    for (const p of PROTOCOLS) expect(ja[`protocol.${p}`], p).toBeDefined();
   });
 });
