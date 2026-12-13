@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import type { Level } from '../levels/schema';
 import { applyAttempt, moveCount } from '../levels/apply';
-import { evaluateGoals, type GoalResult } from '../levels/goals';
+import { evaluateGoals } from '../levels/goals';
+import { packetRun, type PacketRun } from '../game/packet';
 import { dropTarget, handCards, initialState, place, removeFrom, selectCard, selectDevice, toAttempt, type PlayState } from '../game/state';
 import { deviceSlots } from '../game/slots';
 import type { SlotRef } from '../sim/types';
+import type { Network } from '../sim/types';
 import { t } from '../i18n';
 import { Board } from './Board';
 import { Hand } from './Hand';
@@ -20,7 +22,6 @@ interface Props {
 
 export function LevelScreen({ level, onExit }: Props) {
   const [state, setState] = useState<PlayState>(() => initialState(level));
-  const [results, setResults] = useState<GoalResult[] | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   // Phone only: the settings drawer. It opens when the player taps a device or picks a card.
   const [panelOpen, setPanelOpen] = useState(false);
@@ -43,12 +44,23 @@ export function LevelScreen({ level, onExit }: Props) {
   );
 
   const selectedCard = level.hand.find((c) => c.id === state.selectedCard) ?? null;
-  const cleared = results !== null && results.every((r) => r.met);
 
-  const update = (next: PlayState) => {
-    setState(next);
-    setResults(null);
-  };
+  // The network is simulated on every change; the packet animation plays the result over and over.
+  const placements = state.placements;
+  const sim = useMemo(() => {
+    const net: Network = applyAttempt(level, { placements, tools: [] });
+    const results = evaluateGoals(net, level.goals);
+    return { results, runs: results.map((r) => packetRun(net, r.result)) };
+  }, [level, placements]);
+  // Goals whose packet has been seen arriving (or, for a block goal, stopping) in the current runs.
+  const [seen, setSeen] = useState<{ runs: PacketRun[]; goals: ReadonlySet<number> }>({ runs: [], goals: new Set() });
+  const onMilestone = (runs: PacketRun[], goal: number) =>
+    setSeen((s) => ({ runs, goals: new Set(s.runs === runs ? [...s.goals, goal] : [goal]) }));
+  const seenGoals = seen.runs === sim.runs ? seen.goals : new Set<number>();
+  const cleared = sim.results.every((r, i) => r.met && seenGoals.has(i));
+  const faults = sim.results.flatMap((r) => (!r.met && r.result.failure?.slot ? [r.result.failure.slot] : []));
+
+  const update = (next: PlayState) => setState(next);
 
   const putCard = (cardId: string, ref: SlotRef) => {
     const r = place(level, state, cardId, ref);
@@ -73,13 +85,6 @@ export function LevelScreen({ level, onExit }: Props) {
     else dropOnDevice(cardId, drop.device);
   };
 
-  const onSend = () => {
-    const net = applyAttempt(level, toAttempt(state));
-    setResults(evaluateGoals(net, level.goals));
-    setState((s) => ({ ...s, sends: s.sends + 1 }));
-    setPanelOpen(true); // phone: the result is in the drawer
-  };
-
   const draggingCard = level.hand.find((c) => c.id === dragging);
 
   return (
@@ -100,6 +105,9 @@ export function LevelScreen({ level, onExit }: Props) {
               setPanelOpen(true);
             }}
             selectedCard={selectedCard}
+            runs={sim.runs}
+            onMilestone={onMilestone}
+            faults={faults}
             onSlot={(ref) => {
               if (state.selectedCard) putCard(state.selectedCard, ref);
               else setState((s) => selectDevice(s, ref.device));
@@ -116,7 +124,7 @@ export function LevelScreen({ level, onExit }: Props) {
             onClear={(ref) => update(removeFrom(state, ref))}
             onClose={() => setPanelOpen(false)}
           />
-          <Goals level={level} goals={level.goals} results={results} />
+          <Goals level={level} goals={level.goals} results={sim.results} />
         </aside>
         <div className="level-log" aria-label={t('ui.log')}>
           <span>{t('ui.logSoon')}</span>
@@ -127,9 +135,6 @@ export function LevelScreen({ level, onExit }: Props) {
               setPanelOpen(true);
             }}
           />
-          <button type="button" className="send" onClick={onSend}>
-            {t('ui.send')}
-          </button>
         </footer>
         {cleared && (
           <div className="clear-banner" role="status">

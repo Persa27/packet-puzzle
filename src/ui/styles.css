@@ -188,13 +188,6 @@
 [data-kind='dns'], [data-field='dns'] { --kind: var(--card-dns); }
 [data-kind='dhcp'], [data-field='dhcp'] { --kind: var(--card-dhcp); }
 
-.send {
-  flex: none; padding: 16px 34px; border: none; border-radius: 999px; cursor: pointer;
-  background: var(--accent); color: white; font-weight: 800; font-size: 18px;
-  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 40%, transparent);
-}
-.send:hover { filter: brightness(1.08); }
-.send:active { transform: translateY(1px); }
 
 /* ---------- Clear ---------- */
 .clear-banner {
@@ -214,7 +207,6 @@
   .level-head { padding: 10px 14px; }
   .level-head h1 { font-size: 17px; }
   .level-foot { position: relative; z-index: 6; flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 12px; }
-  .send { width: 100%; padding: 14px; }
   .card { min-width: 132px; }
   .level-side {
     position: fixed; left: 0; right: 0; bottom: var(--foot-h, 150px); z-index: 5; max-height: 48vh;
@@ -224,4 +216,35 @@
   }
   .level.panel-open .level-side { transform: translateY(0); }
   .panel-close { display: inline-block; border: none; background: #eef0fb; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+}
+
+/* ---------- Packets: an envelope that follows the route, again and again ---------- */
+.packet { pointer-events: none; }
+.packet-body rect { fill: var(--surface); stroke: var(--accent); stroke-width: 3; }
+.packet-body path { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.packet.dir-reply .packet-body rect,
+.packet.dir-reply .packet-body path { stroke: var(--ok); }
+.packet-body { filter: drop-shadow(0 4px 6px rgba(47, 56, 140, 0.25)); }
+/* Stuck: the envelope shakes and wears a red cross. */
+.packet.is-stopped .packet-body { animation: packet-shake 0.5s ease-in-out infinite; }
+.packet.is-stopped .packet-body rect,
+.packet.is-stopped .packet-body > path { stroke: var(--ng); }
+.packet-x circle { fill: var(--ng); }
+.packet-x path { stroke: white; stroke-width: 2.5; stroke-linecap: round; }
+.packet-stop-ring { fill: none; stroke: var(--ng); stroke-width: 3; stroke-dasharray: 6 5; animation: stop-pulse 1.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes packet-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+@keyframes stop-pulse {
+  0% { transform: scale(0.8); opacity: 1; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+/* The slot most likely to blame for a stopped packet blinks in its bubble. */
+.bubble-line.is-fault { animation: fault-blink 1s ease-in-out infinite; }
+@keyframes fault-blink {
+  0%, 100% { background: transparent; }
+  50% { background: color-mix(in srgb, var(--ng) 22%, white); }
 }

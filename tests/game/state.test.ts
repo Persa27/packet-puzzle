@@ -15,7 +15,7 @@ function ok(r: ReturnType<typeof place>): PlayState {
 
 describe('play state', () => {
   it('initialState selects pc2 for ch1-01', () => {
-    expect(initialState(ch1_01)).toEqual({ placements: [], selectedCard: null, selectedDevice: 'pc2', sends: 0 });
+    expect(initialState(ch1_01)).toEqual({ placements: [], selectedCard: null, selectedDevice: 'pc2' });
   });
 
   it('places a card and removes it from the hand', () => {

@@ -6,7 +6,6 @@ export interface PlayState {
   placements: Placement[];
   selectedCard: string | null;
   selectedDevice: string | null;
-  sends: number;
 }
 
 export type PlaceResult =
@@ -19,7 +18,7 @@ export function sameSlot(a: SlotRef, b: SlotRef): boolean {
 
 export function initialState(level: Level): PlayState {
   const first = level.network.devices.find((d) => hasOpenSlots(level, d.id));
-  return { placements: [], selectedCard: null, selectedDevice: first?.id ?? null, sends: 0 };
+  return { placements: [], selectedCard: null, selectedDevice: first?.id ?? null };
 }
 
 /** Puts a card into a slot. The card leaves its old slot; a card already in the slot returns to the hand. */

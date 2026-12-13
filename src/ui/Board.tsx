@@ -4,6 +4,7 @@ import type { PlayState } from '../game/state';
 import { deviceNetworks, networkColors } from '../game/subnets';
 import { bubbleInfo, type BubbleBlock, type BubbleLine } from '../game/slots';
 import type { Card } from '../levels/schema';
+import { LEG_MS, packetAt, type PacketRun } from '../game/packet';
 import { deviceName, t } from '../i18n';
 import type { Device, SlotRef } from '../sim/types';
 import { useDroppable } from '@dnd-kit/core';
@@ -17,6 +18,12 @@ interface Props {
   onSlot?: (ref: SlotRef) => void;
   /** the card picked in the hand, to light up the bubble lines it fits */
   selectedCard?: Card | null;
+  /** packet routes to animate, one per goal */
+  runs?: PacketRun[];
+  /** called once per goal when its packet first arrives (reach goal) or stops (block goal) */
+  onMilestone?: (runs: PacketRun[], goal: number) => void;
+  /** slots to blink: the likely cause of a stopped packet */
+  faults?: SlotRef[];
 }
 
 const PAD = 90;
@@ -45,7 +52,7 @@ function usePortrait() {
   return [ref, portrait] as const;
 }
 
-export function Board({ level, state, onSelectDevice, onSlot, selectedCard = null }: Props) {
+export function Board({ level, state, onSelectDevice, onSlot, selectedCard = null, runs = [], onMilestone, faults = [] }: Props) {
   const [svgRef, portrait] = usePortrait();
   const raw = (id: string) => level.layout[id] ?? { x: 0, y: 0 };
   const xs = level.network.devices.map((d) => raw(d.id).x);
@@ -105,6 +112,7 @@ export function Board({ level, state, onSelectDevice, onSlot, selectedCard = nul
           onSelect={onSelectDevice}
         />
       ))}
+      <PacketLayer runs={runs} level={level} pos={pos} onMilestone={onMilestone} />
       {/* Bubbles go last so they are drawn over links and neighbouring devices. */}
       {level.network.devices.map((d, i) => {
         const blocks = info.get(d.id) ?? [];
@@ -125,6 +133,7 @@ export function Board({ level, state, onSelectDevice, onSlot, selectedCard = nul
             onToggle={() => toggle(d.id)}
             onSlot={onSlot}
             selectedCard={selectedCard}
+            faults={faults}
           />
         );
       })}
@@ -202,13 +211,14 @@ interface BubbleProps {
   onToggle: () => void;
   onSlot: ((ref: SlotRef) => void) | undefined;
   selectedCard: Card | null;
+  faults: SlotRef[];
 }
 
 /**
  * A gently floating speech bubble with the device's network settings. Open lines take cards (tap or drop);
  * the eye button folds the bubble into a small button and back.
  */
-function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, onSlot, selectedCard }: BubbleProps) {
+function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, onSlot, selectedCard, faults }: BubbleProps) {
   const name = deviceName(device.id, device.kind);
   const w = boxWidth(name);
   const box =
@@ -235,7 +245,14 @@ function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, on
               <div key={b.iface} className="bubble-block">
                 {titled && <div className="bubble-iface">{t(`iface.${b.iface}`) === `iface.${b.iface}` ? b.iface : t(`iface.${b.iface}`)}</div>}
                 {b.lines.map((line) => (
-                  <BubbleRow key={line.slot.field} device={name} line={line} onSlot={onSlot} selectedCard={selectedCard} />
+                  <BubbleRow
+                    key={line.slot.field}
+                    device={name}
+                    line={line}
+                    onSlot={onSlot}
+                    selectedCard={selectedCard}
+                    fault={faults.some((f) => f.device === line.slot.device && f.iface === line.slot.iface && f.field === line.slot.field)}
+                  />
                 ))}
               </div>
             ))}
@@ -252,13 +269,21 @@ function shownValue(line: BubbleLine): string {
 }
 
 /** One line of a bubble. Open lines are buttons and drop targets for cards of their kind. */
-function BubbleRow({ device, line, onSlot, selectedCard }: { device: string; line: BubbleLine; onSlot: BubbleProps['onSlot']; selectedCard: Card | null }) {
+interface RowProps {
+  device: string;
+  line: BubbleLine;
+  onSlot: BubbleProps['onSlot'];
+  selectedCard: Card | null;
+  fault: boolean;
+}
+
+function BubbleRow({ device, line, onSlot, selectedCard, fault }: RowProps) {
   const { setNodeRef, isOver } = useDroppable({ id: bubbleKey(line.slot), disabled: line.locked });
   const label = <span className="bubble-label">{t(`bubble.${line.slot.field}`)}</span>;
   const value = <span className={line.value === null ? 'bubble-value is-unset' : 'bubble-value'}>{shownValue(line)}</span>;
   if (line.locked) {
     return (
-      <div className="bubble-line is-locked">
+      <div className={`bubble-line is-locked${fault ? ' is-fault' : ''}`} data-field={line.slot.field}>
         {label}
         {value}
       </div>
@@ -268,7 +293,7 @@ function BubbleRow({ device, line, onSlot, selectedCard }: { device: string; lin
     <button
       ref={setNodeRef}
       type="button"
-      className={`bubble-line is-open${isOver ? ' is-over' : ''}`}
+      className={`bubble-line is-open${isOver ? ' is-over' : ''}${fault ? ' is-fault' : ''}`}
       data-field={line.slot.field}
       data-accepts={selectedCard ? String(selectedCard.kind === line.slot.field) : undefined}
       aria-label={`${device} の ${t(`field.${line.slot.field}`)}：${shownValue(line)}`}
@@ -287,5 +312,100 @@ function EyeIcon({ open }: { open: boolean }) {
       <circle cx="12" cy="12" r="3" fill="currentColor" />
       {!open && <path d="M4 20 20 4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />}
     </svg>
+  );
+}
+
+/** Milliseconds since `reset` last changed, ticking every frame. Reduced motion: jumps to the end. */
+function useElapsed(reset: unknown): { ms: number; still: boolean } {
+  // The clock remembers which `reset` it belongs to, so a new route starts from 0 without a reset call.
+  const [clock, setClock] = useState<{ reset: unknown; ms: number }>({ reset, ms: 0 });
+  const ms = clock.reset === reset ? clock.ms : 0;
+  const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  useEffect(() => {
+    const start = Date.now();
+    if (still) return;
+    const raf = typeof requestAnimationFrame !== 'undefined';
+    let id: number;
+    const tick = () => {
+      setClock({ reset, ms: Date.now() - start });
+      id = raf ? requestAnimationFrame(tick) : window.setTimeout(tick, 16);
+    };
+    id = raf ? requestAnimationFrame(tick) : window.setTimeout(tick, 16);
+    return () => (raf ? cancelAnimationFrame(id) : window.clearTimeout(id));
+  }, [reset, still]);
+  return { ms, still };
+}
+
+interface PacketLayerProps {
+  runs: PacketRun[];
+  level: Level;
+  pos: (id: string) => { x: number; y: number };
+  onMilestone: Props['onMilestone'];
+}
+
+/**
+ * The packets: each goal's packet follows its route again and again. A packet that cannot go on stops
+ * with a mark on the device where it got stuck.
+ */
+function PacketLayer({ runs, level, pos, onMilestone }: PacketLayerProps) {
+  const { ms, still } = useElapsed(runs);
+  const reported = useRef<{ runs: PacketRun[]; goals: Set<number> }>({ runs, goals: new Set() });
+
+  useEffect(() => {
+    if (reported.current.runs !== runs) reported.current = { runs, goals: new Set() };
+    runs.forEach((run, i) => {
+      if (reported.current.goals.has(i)) return;
+      const reach = level.goals[i]?.expect !== 'block';
+      const at = reach ? run.arrivedAt : run.steps.length - 1;
+      if (at === null) return;
+      if (still || ms >= at * LEG_MS) {
+        reported.current.goals.add(i);
+        onMilestone?.(runs, i);
+      }
+    });
+  }, [ms, runs, still, level.goals, onMilestone]);
+
+  return (
+    <g className="packets" aria-hidden="true">
+      {runs.map((run, i) => {
+        if (run.steps.length === 0) return null;
+        const p = still ? { from: run.steps.length - 1, to: run.steps.length - 1, f: 1, ended: true } : packetAt(run, ms);
+        const a = pos(run.steps[p.from]!.device);
+        const b = pos(run.steps[p.to]!.device);
+        const x = a.x + (b.x - a.x) * p.f;
+        const y = a.y + (b.y - a.y) * p.f;
+        const stopped = run.failure !== undefined && p.ended;
+        const direction = run.steps[p.to]!.direction;
+        const resting = p.ended ? level.network.devices.find((d) => d.id === run.steps[p.to]!.device) : undefined;
+        const w = resting ? boxWidth(deviceName(resting.id, resting.kind)) : 0;
+        // A packet at rest (stuck, or back home) sits on the device's corner, so the device name stays readable.
+        const px = resting ? x + w / 2 - 4 : x;
+        const py = resting ? y - 26 : y;
+        return (
+          <g key={i}>
+            {stopped && run.failure && (
+              <g className="packet-stop" data-packet-stop={run.failure.at} transform={`translate(${x} ${y})`}>
+                <rect className="packet-stop-ring" x={-w / 2 - 10} y={-36} width={w + 20} height={72} rx={22} />
+              </g>
+            )}
+            <g
+              className={`packet dir-${direction}${stopped ? ' is-stopped' : ''}`}
+              transform={`translate(${px} ${py})`}
+            >
+              <g className="packet-body">
+                <rect x={-15} y={-11} width={30} height={22} rx={5} />
+                <path d="M-15 -9 0 3 15 -9" />
+                {stopped && (
+                  <g className="packet-x" transform="translate(14 -12)">
+                    <circle r={9} />
+                    <path d="M-4 -4 4 4 M4 -4 -4 4" />
+                  </g>
+                )}
+              </g>
+            </g>
+          </g>
+        );
+      })}
+    </g>
   );
 }

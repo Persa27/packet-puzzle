@@ -5,7 +5,7 @@ import { deviceName, t } from '../i18n';
 interface Props {
   level: Level;
   goals: Goal[];
-  results: GoalResult[] | null;
+  results: GoalResult[];
 }
 
 export function Goals({ level, goals, results }: Props) {
@@ -18,7 +18,7 @@ export function Goals({ level, goals, results }: Props) {
       <h2>{t('ui.goals')}</h2>
       <ul>
         {goals.map((g, i) => {
-          const r = results?.[i];
+          const r = results[i];
           const reason = r && !r.met && g.expect === 'reach' && r.result.failure ? t(`failure.${r.result.failure.reason}`) : null;
           return (
             <li key={i} className="goal" data-met={r ? String(r.met) : undefined}>
@@ -26,7 +26,7 @@ export function Goals({ level, goals, results }: Props) {
                 {t('ui.goalFlow', { from: name(g.flow.from), to: g.flow.to })}
                 <small> {t(`protocol.${g.flow.protocol}`)}</small> {t(`goal.${g.expect}`)}
               </span>
-              <span className="goal-status">{r ? t(r.met ? 'ui.goalMet' : 'ui.goalNotMet') : t('ui.notSentYet')}</span>
+              <span className="goal-status">{r && t(r.met ? 'ui.goalMet' : 'ui.goalNotMet')}</span>
               {reason && <span className="goal-reason">{reason}</span>}
             </li>
           );

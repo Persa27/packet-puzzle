@@ -5,7 +5,7 @@ import { levels } from '../src/levels';
 
 describe('t', () => {
   it('returns the Japanese text for a key', () => {
-    expect(t('ui.send')).toBe('送信');
+    expect(t('ui.goals')).toBe('ゴール');
   });
   it('returns the key itself when it is missing', () => {
     expect(t('ui.__missing__')).toBe('ui.__missing__');
