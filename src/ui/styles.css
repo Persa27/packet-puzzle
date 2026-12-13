@@ -191,7 +191,7 @@
 
 /* ---------- Clear ---------- */
 .clear-banner {
-  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10; width: min(360px, calc(100vw - 40px));
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: auto;
   background: var(--surface); border-radius: 28px; padding: 32px 44px; text-align: center; box-shadow: 0 24px 60px rgba(47, 56, 140, 0.3);
 }
 .clear-title { font-size: 44px; font-weight: 800; margin: 0 0 4px; color: var(--accent); }
@@ -248,3 +248,28 @@
   0%, 100% { background: transparent; }
   50% { background: color-mix(in srgb, var(--ng) 22%, white); }
 }
+
+/* ---------- Hints: Piko opens them one step at a time ---------- */
+.level-head .hint-button {
+  margin-left: auto; padding: 7px 16px; border-radius: 999px; cursor: pointer;
+  border: 2px solid var(--accent); background: var(--surface); color: var(--accent); font-weight: 700;
+}
+.level-head .hint-button:hover { background: #f1edff; }
+.hints { background: var(--surface); border-radius: 20px; padding: 16px; box-shadow: var(--shadow); }
+.hints h2 { font-size: 16px; margin: 0 0 8px; }
+.hints-intro { margin: 0 0 10px; color: var(--ink-soft); font-size: 14px; }
+.hint-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hint-step { padding: 10px 12px; border-radius: 12px; background: #f6f4ff; border-left: 4px solid var(--accent); }
+.hint-step.step-action { background: color-mix(in srgb, var(--ok) 10%, white); border-left-color: var(--ok); }
+.hint-step-title { font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+.hint-step p { margin: 2px 0 0; font-size: 14px; line-height: 1.7; }
+.hint-next {
+  margin-top: 10px; width: 100%; padding: 9px; border-radius: 12px; cursor: pointer;
+  border: 2px dashed var(--accent); background: none; color: var(--accent); font-weight: 700;
+}
+.hint-next:hover { background: #f6f4ff; }
+
+/* The clear banner explains why the packet got through. */
+.why { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #f6f4ff; text-align: left; }
+.why h2 { font-size: 15px; margin: 0 0 4px; }
+.why p { margin: 4px 0 0; font-size: 14px; line-height: 1.75; }

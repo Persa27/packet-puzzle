@@ -13,6 +13,7 @@ import { Board } from './Board';
 import { Hand } from './Hand';
 import { SettingsPanel } from './SettingsPanel';
 import { Goals } from './Goals';
+import { Hints } from './Hints';
 import { parseDropKey } from './dnd';
 
 interface Props {
@@ -25,6 +26,8 @@ export function LevelScreen({ level, onExit }: Props) {
   const [dragging, setDragging] = useState<string | null>(null);
   // Phone only: the settings drawer. It opens when the player taps a device or picks a card.
   const [panelOpen, setPanelOpen] = useState(false);
+  // Hint steps opened so far (0-3). Kept for the whole attempt; ★2 will read it (design 5.5).
+  const [hintSteps, setHintSteps] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLElement>(null);
   // Phone layout: the settings drawer stops just above the hand, whose height varies.
@@ -95,6 +98,18 @@ export function LevelScreen({ level, onExit }: Props) {
             {t('ui.backToSelect')}
           </button>
           <h1>{t(level.title)}</h1>
+          {level.hints.length > 0 && (
+            <button
+              type="button"
+              className="hint-button"
+              onClick={() => {
+                setHintSteps((n) => Math.max(n, 1));
+                setPanelOpen(true);
+              }}
+            >
+              {t('ui.hint')}
+            </button>
+          )}
         </header>
         <div className="level-board">
           <Board
@@ -125,6 +140,7 @@ export function LevelScreen({ level, onExit }: Props) {
             onClose={() => setPanelOpen(false)}
           />
           <Goals level={level} goals={level.goals} results={sim.results} />
+          <Hints hint={level.hints[0]} opened={hintSteps} onOpen={() => setHintSteps((n) => Math.min(3, n + 1))} />
         </aside>
         <div className="level-log" aria-label={t('ui.log')}>
           <span>{t('ui.logSoon')}</span>
@@ -140,6 +156,14 @@ export function LevelScreen({ level, onExit }: Props) {
           <div className="clear-banner" role="status">
             <p className="clear-title">{t('ui.cleared')}</p>
             <p>{t('ui.moves', { moves: moveCount(toAttempt(state)), par: level.par })}</p>
+            <div className="why">
+              <h2>{t('ui.why')}</h2>
+              {t(`why.${level.id}`)
+                .split('\n')
+                .map((p, i) => (
+                  <p key={i}>{p}</p>
+                ))}
+            </div>
             <button type="button" autoFocus onClick={onExit}>
               {t('ui.backToSelect')}
             </button>
