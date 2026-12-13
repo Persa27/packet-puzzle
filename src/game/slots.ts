@@ -1,5 +1,6 @@
 import type { Level } from '../levels/schema';
-import type { SlotField } from '../sim/types';
+import type { Interface, SlotField, SlotRef } from '../sim/types';
+import { cardAt, sameSlot, type PlayState } from './state';
 
 /** True when the device has an empty, unlocked slot that some hand card could fill. */
 export function hasOpenSlots(level: Level, device: string): boolean {
@@ -13,4 +14,46 @@ export function hasOpenSlots(level: Level, device: string): boolean {
         !level.lockedSlots.some((l) => l.device === device && l.iface === i.id && l.field === field),
     ),
   );
+}
+
+export interface SlotView {
+  ref: SlotRef;
+  /** value from the level data */
+  base: string | undefined;
+  /** card id placed by the player */
+  placed: string | null;
+  /** effective value: placed card's value, else base */
+  value: string | undefined;
+  locked: boolean;
+}
+
+const FIELDS: SlotField[] = ['ip', 'mask', 'gateway', 'dns', 'dhcp'];
+
+function baseValue(i: Interface, field: SlotField): string | undefined {
+  if (field === 'dhcp') return i.dhcp ? 'on' : undefined;
+  return i[field];
+}
+
+/** The slots shown in the settings panel for one device. */
+export function deviceSlots(level: Level, s: PlayState, device: string): SlotView[] {
+  const d = level.network.devices.find((x) => x.id === device);
+  if (!d || d.kind === 'switch' || d.kind === 'internet') return [];
+  const handKinds = new Set<SlotField>(level.hand.map((c) => c.kind));
+  const isLocked = (ref: SlotRef) => d.kind === 'router' || level.lockedSlots.some((l) => sameSlot(l, ref));
+
+  const views: SlotView[] = [];
+  for (const i of d.interfaces) {
+    for (const field of FIELDS) {
+      const ref: SlotRef = { device, iface: i.id, field };
+      const base = baseValue(i, field);
+      const always = d.kind === 'router' ? field === 'ip' || field === 'mask' : field === 'ip' || field === 'mask' || field === 'gateway';
+      const shown =
+        always || base !== undefined || (d.kind !== 'router' && (handKinds.has(field) || level.lockedSlots.some((l) => sameSlot(l, ref))));
+      if (!shown) continue;
+      const placed = cardAt(s, ref);
+      const card = placed ? level.hand.find((c) => c.id === placed) : undefined;
+      views.push({ ref, base, placed, value: card?.value ?? base, locked: isLocked(ref) });
+    }
+  }
+  return views;
 }
