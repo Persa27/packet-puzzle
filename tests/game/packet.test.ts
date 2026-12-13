@@ -65,3 +65,12 @@ describe('packetAt', () => {
     expect(packetAt(one, 123)).toEqual({ from: 0, to: 0, f: 1, ended: true });
   });
 });
+
+describe('NAT on the route', () => {
+  it('records the address the router rewrites, going out and coming back', () => {
+    const r = run(ch2_01, { placements: [{ card: 'gw-router', slot: slot('pc1', 'gateway') }], tools: [] });
+    expect(r.steps[1]).toMatchObject({ device: 'r1', nat: { field: 'src', before: '192.168.1.10', after: '203.0.113.2' } });
+    expect(r.steps[5]).toMatchObject({ device: 'r1', nat: { field: 'dst', before: '203.0.113.2', after: '192.168.1.10' } });
+    expect(r.steps.filter((s) => s.nat)).toHaveLength(2);
+  });
+});

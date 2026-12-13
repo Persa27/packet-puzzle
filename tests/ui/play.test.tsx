@@ -103,3 +103,15 @@ describe('phone drawer', () => {
     expect(level(container).classList.contains('panel-open')).toBe(true);
   });
 });
+
+describe('NAT', () => {
+  it('shows the rewritten address while the packet leaves the router', async () => {
+    render(<LevelScreen level={ch2_01} onExit={() => {}} />);
+    await put('192.168.1.1$', 'デフォルトゲートウェイ');
+    expect(screen.queryByText(/送信元 192\.168\.1\.10 → 203\.0\.113\.2/)).toBeNull();
+    await wait(LEG_MS * 1.5);
+    expect(screen.getByText(/送信元 192\.168\.1\.10 → 203\.0\.113\.2/)).toBeTruthy();
+    await wait(LEG_MS * 3);
+    expect(screen.queryByText(/送信元 192\.168\.1\.10 → 203\.0\.113\.2/)).toBeNull();
+  });
+});

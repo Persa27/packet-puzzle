@@ -273,3 +273,19 @@
 .why { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #f6f4ff; text-align: left; }
 .why h2 { font-size: 15px; margin: 0 0 4px; }
 .why p { margin: 4px 0 0; font-size: 14px; line-height: 1.75; }
+
+/* NAT: while the packet leaves the router, a tag shows the rewritten address. */
+.nat-tag-slot { pointer-events: none; overflow: visible; }
+.nat-tag-wrap { width: 100%; height: 100%; display: flex; justify-content: center; align-items: flex-end; }
+.nat-tag-wrap.is-below { align-items: flex-start; }
+.nat-tag {
+  padding: 5px 12px; border-radius: 999px; white-space: nowrap;
+  font: 700 17px var(--font); color: white; background: var(--accent);
+  box-shadow: 0 6px 14px rgba(47, 56, 140, 0.25);
+  animation: nat-pop 0.25s ease-out;
+}
+.nat-tag.dir-reply { background: var(--ok); }
+@keyframes nat-pop {
+  from { transform: scale(0.7); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}

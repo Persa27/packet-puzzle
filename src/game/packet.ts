@@ -4,6 +4,8 @@ import type { Direction, Network, SimFailure, SimResult } from '../sim/types';
 export interface PacketStep {
   device: string;
   direction: Direction;
+  /** the router rewrote an address here (NAT): the source going out, the destination coming back */
+  nat?: { field: 'src' | 'dst'; before: string; after: string };
 }
 
 export interface PacketRun {
@@ -49,16 +51,24 @@ function linkPath(net: Network, from: string, to: string): string[] {
 
 /** Turns a simulation result into the route the packet takes on the board. */
 export function packetRun(net: Network, result: SimResult): PacketRun {
-  const hops: { device: string; direction: Direction; deliver: boolean }[] = [];
-  for (const h of result.trace) {
+  const hops: { device: string; direction: Direction; deliver: boolean; nat?: PacketStep['nat'] }[] = [];
+  result.trace.forEach((h, i) => {
     const last = hops[hops.length - 1];
     const deliver = h.event === 'deliver' && h.direction === 'request';
+    // A NAT hop records the addresses after the rewrite; the hop before it has them as they were.
+    const before = result.trace[i - 1];
+    let nat: PacketStep['nat'];
+    if (h.event === 'nat' && before) {
+      if (before.src !== h.src) nat = { field: 'src', before: before.src, after: h.src };
+      else if (before.dst !== h.dst) nat = { field: 'dst', before: before.dst, after: h.dst };
+    }
     if (last && last.device === h.device) {
       last.deliver ||= deliver;
-      continue;
+      if (nat) last.nat = nat;
+      return;
     }
-    hops.push({ device: h.device, direction: h.direction, deliver });
-  }
+    hops.push({ device: h.device, direction: h.direction, deliver, ...(nat ? { nat } : {}) });
+  });
   const failure = result.failure;
   if (failure && hops[hops.length - 1]?.device !== failure.at) {
     hops.push({ device: failure.at, direction: failure.direction, deliver: false });
@@ -70,7 +80,7 @@ export function packetRun(net: Network, result: SimResult): PacketRun {
     const prev = hops[i - 1];
     const between = prev ? linkPath(net, prev.device, h.device).slice(1, -1) : [];
     for (const device of between) steps.push({ device, direction: h.direction });
-    steps.push({ device: h.device, direction: h.direction });
+    steps.push({ device: h.device, direction: h.direction, ...(h.nat ? { nat: h.nat } : {}) });
     if (h.deliver && arrivedAt === null) arrivedAt = steps.length - 1;
   });
   return failure ? { steps, arrivedAt, failure } : { steps, arrivedAt };

@@ -86,3 +86,12 @@ describe('bubble sides', () => {
     expect(side('internet')).toBe('bubble-wrap side-top');
   });
 });
+
+describe('internet bubble', () => {
+  it('names each window of the internet by the device it faces', () => {
+    const { container } = render(<Board level={ch2_01} state={initialState(ch2_01)} onSelectDevice={() => {}} />);
+    const text = container.querySelector('[data-bubble="internet"] .bubble')?.textContent ?? '';
+    expect(text).toContain('ルーター1側の窓口');
+    expect(text).toContain('サーバー側の窓口');
+  });
+});

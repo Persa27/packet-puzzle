@@ -53,6 +53,9 @@ export const ja: Record<string, string> = {
   'bubble.unset': '未設定',
   'iface.lan': '内側（LAN）',
   'iface.wan': '外側（WAN）',
+  'iface.toward': '{name}側の窓口',
+  'nat.src': '送信元 {before} → {after} に書き換え（NAT）',
+  'nat.dst': '宛先 {before} → {after} に戻す（NAT）',
 
   'goal.reach': '届く',
   'goal.block': '届かない',

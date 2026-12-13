@@ -4,7 +4,7 @@ import type { PlayState } from '../game/state';
 import { deviceNetworks, networkColors } from '../game/subnets';
 import { bubbleInfo, type BubbleBlock, type BubbleLine } from '../game/slots';
 import type { Card } from '../levels/schema';
-import { LEG_MS, packetAt, type PacketRun } from '../game/packet';
+import { LEG_MS, packetAt, runDuration, type PacketRun } from '../game/packet';
 import { deviceName, t } from '../i18n';
 import type { Device, SlotRef } from '../sim/types';
 import { useDroppable } from '@dnd-kit/core';
@@ -30,6 +30,8 @@ const PAD = 90;
 /** Room for the speech bubbles: above the devices, or to their right when the board is drawn vertically. */
 const BUBBLE_W = 240;
 const BUBBLE_H = 180;
+/** How many legs the NAT tag stays up after the packet passes the router. */
+const NAT_LEGS = 2.2;
 
 /** Rough text width for the device box: full-width characters are wider than ASCII. */
 function boxWidth(name: string): number {
@@ -112,7 +114,6 @@ export function Board({ level, state, onSelectDevice, onSlot, selectedCard = nul
           onSelect={onSelectDevice}
         />
       ))}
-      <PacketLayer runs={runs} level={level} pos={pos} onMilestone={onMilestone} />
       {/* Bubbles go last so they are drawn over links and neighbouring devices. */}
       {level.network.devices.map((d, i) => {
         const blocks = info.get(d.id) ?? [];
@@ -134,9 +135,13 @@ export function Board({ level, state, onSelectDevice, onSlot, selectedCard = nul
             onSlot={onSlot}
             selectedCard={selectedCard}
             faults={faults}
+            links={level.network.links}
+            peers={level.network.devices}
           />
         );
       })}
+      {/* Packets and NAT tags on top: they are brief, and must not hide behind a bubble. */}
+      <PacketLayer runs={runs} level={level} pos={pos} sides={sides} onMilestone={onMilestone} />
     </svg>
   );
 }
@@ -212,13 +217,15 @@ interface BubbleProps {
   onSlot: ((ref: SlotRef) => void) | undefined;
   selectedCard: Card | null;
   faults: SlotRef[];
+  links: Level['network']['links'];
+  peers: Device[];
 }
 
 /**
  * A gently floating speech bubble with the device's network settings. Open lines take cards (tap or drop);
  * the eye button folds the bubble into a small button and back.
  */
-function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, onSlot, selectedCard, faults }: BubbleProps) {
+function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, onSlot, selectedCard, faults, links, peers }: BubbleProps) {
   const name = deviceName(device.id, device.kind);
   const w = boxWidth(name);
   const box =
@@ -227,7 +234,18 @@ function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, on
       : side === 'bottom'
         ? { x: x - BUBBLE_W / 2, y: y + 40, w: BUBBLE_W, h: BUBBLE_H }
         : { x: x + w / 2 + 16, y: y - BUBBLE_H / 2, w: BUBBLE_W, h: BUBBLE_H };
-  const titled = device.kind === 'router';
+  const titled = device.kind === 'router' || device.kind === 'internet';
+  // Router interfaces are inside/outside; an internet interface is named by the device it faces.
+  const ifaceTitle = (iface: string) => {
+    if (device.kind === 'internet') {
+      const link = links.find((l) => (l.a.device === device.id && l.a.iface === iface) || (l.b.device === device.id && l.b.iface === iface));
+      const peerId = link ? (link.a.device === device.id ? link.b.device : link.a.device) : undefined;
+      const peer = peers.find((d) => d.id === peerId);
+      if (peer) return t('iface.toward', { name: deviceName(peer.id, peer.kind) });
+    }
+    const key = `iface.${iface}`;
+    return t(key) === key ? iface : t(key);
+  };
   const accent = color ? { ['--bubble-accent' as string]: color } : {};
   return (
     <foreignObject className="bubble-slot" data-bubble={device.id} x={box.x} y={box.y} width={box.w} height={box.h}>
@@ -243,7 +261,7 @@ function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, on
             </button>
             {blocks.map((b) => (
               <div key={b.iface} className="bubble-block">
-                {titled && <div className="bubble-iface">{t(`iface.${b.iface}`) === `iface.${b.iface}` ? b.iface : t(`iface.${b.iface}`)}</div>}
+                {titled && <div className="bubble-iface">{ifaceTitle(b.iface)}</div>}
                 {b.lines.map((line) => (
                   <BubbleRow
                     key={line.slot.field}
@@ -340,6 +358,7 @@ interface PacketLayerProps {
   runs: PacketRun[];
   level: Level;
   pos: (id: string) => { x: number; y: number };
+  sides: Map<string, Side>;
   onMilestone: Props['onMilestone'];
 }
 
@@ -347,7 +366,7 @@ interface PacketLayerProps {
  * The packets: each goal's packet follows its route again and again. A packet that cannot go on stops
  * with a mark on the device where it got stuck.
  */
-function PacketLayer({ runs, level, pos, onMilestone }: PacketLayerProps) {
+function PacketLayer({ runs, level, pos, sides, onMilestone }: PacketLayerProps) {
   const { ms, still } = useElapsed(runs);
   const reported = useRef<{ runs: PacketRun[]; goals: Set<number> }>({ runs, goals: new Set() });
 
@@ -381,8 +400,28 @@ function PacketLayer({ runs, level, pos, onMilestone }: PacketLayerProps) {
         // A packet at rest (stuck, or back home) sits on the device's corner, so the device name stays readable.
         const px = resting ? x + w / 2 - 4 : x;
         const py = resting ? y - 26 : y;
+        // After the packet passes a NAT router, a tag says which address was rewritten. It stays up for a
+        // couple of legs so there is time to read it.
+        const t0 = still ? -1 : ms % runDuration(run);
+        const natStep = run.steps.findLast((s, k) => s.nat !== undefined && t0 >= k * LEG_MS && t0 < (k + NAT_LEGS) * LEG_MS);
+        const nat = natStep?.nat;
+        const natPos = natStep ? pos(natStep.device) : undefined;
+        const natBelow = natStep ? sides.get(natStep.device) === 'top' : false;
         return (
           <g key={i}>
+            {nat && natPos && (
+              <foreignObject
+                className="nat-tag-slot"
+                x={natPos.x - 170}
+                y={natBelow ? natPos.y + 34 : natPos.y - 34 - 56}
+                width={340}
+                height={56}
+              >
+                <div className={`nat-tag-wrap${natBelow ? ' is-below' : ''}`}>
+                  <span className={`nat-tag dir-${natStep.direction}`}>{t(`nat.${nat.field}`, { before: nat.before, after: nat.after })}</span>
+                </div>
+              </foreignObject>
+            )}
             {stopped && run.failure && (
               <g className="packet-stop" data-packet-stop={run.failure.at} transform={`translate(${x} ${y})`}>
                 <rect className="packet-stop-ring" x={-w / 2 - 10} y={-36} width={w + 20} height={72} rx={22} />
