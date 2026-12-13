@@ -12,20 +12,26 @@ const MAX_ZOOM = 2.5;
 const FOCUS_MS = 450;
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
+/** Largest area shown at zoom 1, in board units: a bigger map is explored by panning. */
+export const MAX_VIEW = { w: 1300, h: 860 };
+/** The same for a portrait (phone) board: narrow and tall, so devices stay big enough to tap. */
+export const MAX_VIEW_PORTRAIT = { w: 560, h: 1000 };
+
 /**
  * Pan and zoom over a base box: the wheel zooms, one pointer drags, two pointers pinch.
  * A drag that starts on an input or a button is left to that control.
+ * The view keeps its own centre, so it does not jump when the base box grows.
  */
-export function useViewport(base: Box) {
-  const [view, setView] = useState({ zoom: 1, dx: 0, dy: 0 });
+export function useViewport(base: Box, max: { w: number; h: number } = MAX_VIEW) {
+  const [view, setView] = useState<{ zoom: number; centre: { x: number; y: number } | null }>({ zoom: 1, centre: null });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<number | null>(null);
   const anim = useRef<number | null>(null);
 
-  const w = base.w / view.zoom;
-  const h = base.h / view.zoom;
-  const cx = base.x + base.w / 2 + view.dx;
-  const cy = base.y + base.h / 2 + view.dy;
+  const w = Math.min(base.w, max.w) / view.zoom;
+  const h = Math.min(base.h, max.h) / view.zoom;
+  const cx = view.centre?.x ?? base.x + base.w / 2;
+  const cy = view.centre?.y ?? base.y + base.h / 2;
   const viewBox = `${cx - w / 2} ${cy - h / 2} ${w} ${h}`;
 
   // Board units per screen pixel.
@@ -68,7 +74,7 @@ export function useViewport(base: Box) {
         return;
       }
       const u = unit(e.currentTarget);
-      setView((v) => ({ ...v, dx: v.dx - (now.x - last.x) * u, dy: v.dy - (now.y - last.y) * u }));
+      setView((v) => ({ ...v, centre: { x: cx - (now.x - last.x) * u, y: cy - (now.y - last.y) * u } }));
     },
     onPointerUp: (e: PointerEvent<SVGSVGElement>) => {
       pointers.current.delete(e.pointerId);
@@ -83,20 +89,17 @@ export function useViewport(base: Box) {
   /** Eases the view so (x, y) is in the middle. */
   const focus = (x: number, y: number) => {
     stopAnim();
-    const to = { dx: x - (base.x + base.w / 2), dy: y - (base.y + base.h / 2) };
+    const to = { x, y };
     if (typeof requestAnimationFrame === 'undefined') {
-      setView((v) => ({ ...v, ...to }));
+      setView((v) => ({ ...v, centre: to }));
       return;
     }
     const start = performance.now();
-    let from: { dx: number; dy: number } | null = null;
+    const from = { x: cx, y: cy };
     const step = (now: number) => {
       const k = Math.min(1, (now - start) / FOCUS_MS);
       const ease = 1 - (1 - k) ** 3;
-      setView((v) => {
-        from ??= { dx: v.dx, dy: v.dy };
-        return { ...v, dx: from.dx + (to.dx - from.dx) * ease, dy: from.dy + (to.dy - from.dy) * ease };
-      });
+      setView((v) => ({ ...v, centre: { x: from.x + (to.x - from.x) * ease, y: from.y + (to.y - from.y) * ease } }));
       anim.current = k < 1 ? requestAnimationFrame(step) : null;
     };
     anim.current = requestAnimationFrame(step);

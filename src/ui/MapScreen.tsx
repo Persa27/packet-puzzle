@@ -27,13 +27,22 @@ interface State {
   events: GameEvent[];
   /** a weapon whose introduction is showing */
   intro: WeaponId | null;
+  /** the area the view last moved to */
+  focus: string | null;
 }
 
 const MAX_TOASTS = 3;
+const TOAST_MS = 4000;
 const FOG_LEN = 70;
 
 function start(world: World, p: Progress): State {
-  return { progress: settle(world, p).progress, events: [], intro: null };
+  return { progress: settle(world, p).progress, events: [], intro: null, focus: areaOf(world, world.origin) ?? null };
+}
+
+/** The newest area revealed among the events, else the current focus. */
+function nextFocus(events: GameEvent[], current: string | null): string | null {
+  const last = [...events].reverse().find((e) => e.kind === 'revealed');
+  return last?.kind === 'revealed' ? last.area : current;
 }
 
 /** The one growing map: typing opens routes, routes earn packets, packets buy weapons. */
@@ -46,6 +55,12 @@ export function MapScreen({ world }: Props) {
   const phone = usePhone();
 
   useEffect(() => saveProgress(progress), [progress]);
+  // Toasts fade after a while; a new one restarts the clock.
+  useEffect(() => {
+    if (state.events.length === 0) return;
+    const id = setTimeout(() => setState((s) => ({ ...s, events: [] })), TOAST_MS);
+    return () => clearTimeout(id);
+  }, [state.events]);
 
   // Recomputed only when something that changes routes changes, not on every income tick.
   const { entries, weapons, revealed, powered, origins } = progress;
@@ -81,7 +96,7 @@ export function MapScreen({ world }: Props) {
       const next = f(s.progress);
       if (next === s.progress) return s;
       const r = settle(world, next);
-      return { ...s, progress: r.progress, events: [...s.events, ...r.events].slice(-MAX_TOASTS) };
+      return { ...s, progress: r.progress, events: [...s.events, ...r.events].slice(-MAX_TOASTS), focus: nextFocus(r.events, s.focus) };
     });
   const onOctet = (ref: SlotRef, index: number, text: string) => update((p) => typeOctet(world, p, ref, index, text));
   const onPaste = (ref: SlotRef, index: number, text: string) => update((p) => pasteInto(world, p, ref, index, text));
@@ -91,7 +106,13 @@ export function MapScreen({ world }: Props) {
       if (!r.ok) return s;
       const settled = settle(world, r.progress);
       const fresh = !settled.progress.introsSeen.includes(weapon);
-      return { ...s, progress: settled.progress, events: [...s.events, ...settled.events].slice(-MAX_TOASTS), intro: fresh ? weapon : s.intro };
+      return {
+        ...s,
+        progress: settled.progress,
+        events: [...s.events, ...settled.events].slice(-MAX_TOASTS),
+        intro: fresh ? weapon : s.intro,
+        focus: nextFocus(settled.events, s.focus),
+      };
     });
   const closeIntro = () =>
     setState((s) => (s.intro ? { ...s, intro: null, progress: { ...s.progress, introsSeen: [...s.progress.introsSeen, s.intro] } } : s));
@@ -145,8 +166,7 @@ export function MapScreen({ world }: Props) {
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     return [{ from, dx: ((b.x - a.x) / len) * FOG_LEN, dy: ((b.y - a.y) / len) * FOG_LEN }];
   });
-  const lastReveal = [...state.events].reverse().find((e): e is Extract<GameEvent, { kind: 'revealed' }> => e.kind === 'revealed');
-  const focusArea = world.areas.find((a) => a.id === (lastReveal?.area ?? areaOf(world, world.origin)));
+  const focusArea = world.areas.find((a) => a.id === state.focus);
   const focus = focusArea ? { ...centre(focusArea.devices), key: focusArea.id } : undefined;
 
   // Hints follow the selected device's area, else the first open puzzle.

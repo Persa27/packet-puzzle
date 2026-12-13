@@ -100,3 +100,15 @@ describe('the map screen', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('toasts', () => {
+  it('fade after a few seconds', async () => {
+    const u = await play();
+    await openHome(u);
+    expect(screen.getByRole('status').textContent).toContain('PC2 に開通！');
+    await act(async () => {
+      vi.advanceTimersByTime(4500);
+    });
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+});

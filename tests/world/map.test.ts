@@ -43,3 +43,11 @@ describe('the MVP map', () => {
     for (const key of ['weapon.gateway', 'weapon.dns', 'intro.gateway', 'intro.dns', 'ending.title', 'ending.body']) expect(ja[key], key).toBeTruthy();
   });
 });
+
+describe('router labels', () => {
+  it('has a Japanese label for every router interface on the map', () => {
+    for (const d of world.network.devices.filter((x) => x.kind === 'router')) {
+      for (const i of d.interfaces) expect(ja[`iface.${i.id}`], `${d.id}:${i.id}`).toBeTruthy();
+    }
+  });
+});

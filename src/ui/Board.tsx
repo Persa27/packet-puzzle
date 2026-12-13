@@ -8,7 +8,7 @@ import { deviceName, t } from '../i18n';
 import type { Device, SlotRef } from '../sim/types';
 import type { GatewayLink } from '../game/gateway';
 import { OctetInput } from './OctetInput';
-import { useViewport } from './useViewport';
+import { MAX_VIEW, MAX_VIEW_PORTRAIT, useViewport } from './useViewport';
 
 interface Props {
   scene: Scene;
@@ -130,7 +130,7 @@ export function Board({
 
   const nets = deviceNetworks(scene, entries);
   const colors = networkColors([...nets.values()].flat());
-  const viewport = useViewport({ x: minX, y: minY, w: maxX - minX, h: maxY - minY });
+  const viewport = useViewport({ x: minX, y: minY, w: maxX - minX, h: maxY - minY }, portrait ? MAX_VIEW_PORTRAIT : MAX_VIEW);
   const focusKey = focus?.key;
   const focusRef = useRef(viewport.focus);
   useEffect(() => {
