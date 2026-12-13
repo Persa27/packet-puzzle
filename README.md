@@ -7,8 +7,8 @@
 
 | コマンド | 内容 |
 |---|---|
-| `.\\play.cmd` | 開発サーバーを起動（http://localhost:5173/packet-puzzle/ 、保存すると自動で更新） |
-| `.\\play.cmd preview` | 公開用にビルドしてプレビュー（http://localhost:4173/packet-puzzle/ 、GitHub Pages と同じ内容） |
+| `.\play.cmd` | 開発サーバーを起動（http://localhost:5173/packet-puzzle/ 、保存すると自動で更新） |
+| `.\play.cmd preview` | 公開用にビルドしてプレビュー（http://localhost:4173/packet-puzzle/ 、GitHub Pages と同じ内容） |
 
 環境変数 `NO_OPEN=1` でブラウザを自動で開かないようにできます。
 
