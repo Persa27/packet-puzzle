@@ -76,21 +76,24 @@ export interface Flow {
 
 export type Layer = 'L2' | 'L3' | 'L4' | 'L7';
 
-export type FailureCode =
-  | 'NO_IP'
-  | 'INVALID_IP'
-  | 'INVALID_MASK'
-  | 'NO_GATEWAY'
-  | 'GATEWAY_NOT_IN_SUBNET'
-  | 'GATEWAY_IS_SELF'
-  | 'GATEWAY_NOT_ROUTER'
-  | 'HOST_UNREACHABLE'
-  | 'IP_CONFLICT'
-  | 'PRIVATE_IP_ON_INTERNET'
-  | 'NAT_NO_MAPPING'
-  | 'TTL_EXCEEDED'
-  | 'PORT_CLOSED'
-  | 'UNKNOWN_DESTINATION';
+export const FAILURE_CODES = [
+  'NO_IP',
+  'INVALID_IP',
+  'INVALID_MASK',
+  'NO_GATEWAY',
+  'GATEWAY_NOT_IN_SUBNET',
+  'GATEWAY_IS_SELF',
+  'GATEWAY_NOT_ROUTER',
+  'HOST_UNREACHABLE',
+  'IP_CONFLICT',
+  'PRIVATE_IP_ON_INTERNET',
+  'NAT_NO_MAPPING',
+  'TTL_EXCEEDED',
+  'PORT_CLOSED',
+  'UNKNOWN_DESTINATION',
+] as const;
+
+export type FailureCode = (typeof FAILURE_CODES)[number];
 
 export type SlotField = 'ip' | 'mask' | 'gateway' | 'dns' | 'dhcp';
 
