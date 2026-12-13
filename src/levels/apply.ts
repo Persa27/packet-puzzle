@@ -1,14 +1,8 @@
 import { applyFakeDhcp } from '../sim/tools';
-import type { Network } from '../sim/types';
-import type { Attempt, Level } from './schema';
+import type { Network, SlotRef } from '../sim/types';
+import type { Attempt, Input, Level, Octet } from './schema';
 
-export type AttemptErrorCode =
-  | 'UNKNOWN_CARD'
-  | 'CARD_USED_TWICE'
-  | 'LOCKED_SLOT'
-  | 'KIND_MISMATCH'
-  | 'UNKNOWN_SLOT'
-  | 'UNKNOWN_TOOL';
+export type AttemptErrorCode = 'UNKNOWN_INPUT' | 'FIXED_OCTET_CHANGED' | 'UNKNOWN_TOOL';
 
 export class AttemptError extends Error {
   constructor(
@@ -20,24 +14,41 @@ export class AttemptError extends Error {
   }
 }
 
-/** Applies card placements (later placements on the same slot win), then tool uses. Never mutates the level. */
-export function applyAttempt(level: Level, attempt: Attempt): Network {
-  let net = structuredClone(level.network);
-  const used = new Set<string>();
+export const sameSlot = (a: SlotRef, b: SlotRef): boolean => a.device === b.device && a.iface === b.iface && a.field === b.field;
 
-  for (const { card: cardId, slot } of attempt.placements) {
-    const card = level.hand.find((c) => c.id === cardId);
-    if (!card) throw new AttemptError('UNKNOWN_CARD', cardId);
-    if (used.has(cardId)) throw new AttemptError('CARD_USED_TWICE', cardId);
-    used.add(cardId);
-    const iface = net.devices.find((d) => d.id === slot.device)?.interfaces.find((i) => i.id === slot.iface);
-    if (!iface) throw new AttemptError('UNKNOWN_SLOT', `${slot.device}:${slot.iface}`);
-    if (level.lockedSlots.some((l) => l.device === slot.device && l.iface === slot.iface && l.field === slot.field)) {
-      throw new AttemptError('LOCKED_SLOT', `${slot.device}:${slot.iface}:${slot.field}`);
+/** '10.0.0.1' for four octets, undefined while any is blank. */
+export function octetsToValue(octets: readonly Octet[]): string | undefined {
+  return octets.length === 4 && octets.every((o) => o !== null) ? octets.join('.') : undefined;
+}
+
+/** The octets an attempt gives an input, or its initial ones. Throws when a fixed octet was changed. */
+function octetsFor(input: Input, attempt: Attempt): readonly Octet[] {
+  const given = attempt.inputs.find((v) => sameSlot(v.slot, input.slot))?.octets;
+  if (!given) return input.initial;
+  given.forEach((o, i) => {
+    if (!input.editable.includes(i) && o !== input.initial[i]) {
+      const { device, iface, field } = input.slot;
+      throw new AttemptError('FIXED_OCTET_CHANGED', `${device}:${iface}:${field}[${i}]`);
     }
-    if (card.kind !== slot.field) throw new AttemptError('KIND_MISMATCH', `${card.kind} → ${slot.field}`);
-    if (slot.field === 'dhcp') iface.dhcp = card.value === 'on';
-    else iface[slot.field] = card.value;
+  });
+  return given;
+}
+
+/** Writes every input's octets over the level network, then applies tool uses. Never mutates the level. */
+export function applyAttempt(level: Level, attempt: Attempt): Network {
+  for (const v of attempt.inputs) {
+    if (!level.inputs.some((i) => sameSlot(i.slot, v.slot))) {
+      throw new AttemptError('UNKNOWN_INPUT', `${v.slot.device}:${v.slot.iface}:${v.slot.field}`);
+    }
+  }
+  let net = structuredClone(level.network);
+  for (const input of level.inputs) {
+    const { device, iface: ifaceId, field } = input.slot;
+    const iface = net.devices.find((d) => d.id === device)?.interfaces.find((i) => i.id === ifaceId);
+    if (!iface || field === 'dhcp') throw new AttemptError('UNKNOWN_INPUT', `${device}:${ifaceId}:${field}`);
+    const value = octetsToValue(octetsFor(input, attempt));
+    if (value === undefined) delete iface[field];
+    else iface[field] = value;
   }
 
   for (const use of attempt.tools) {
@@ -53,6 +64,13 @@ export function energyUsed(level: Level, attempt: Attempt): number {
   return attempt.tools.reduce((sum, use) => sum + (level.tools.find((t) => t.id === use.tool)?.cost ?? 0), 0);
 }
 
-export function moveCount(attempt: Attempt): number {
-  return attempt.placements.length + attempt.tools.length;
+/** Editable octets that differ from their starting value (a filled blank counts), plus tool uses. */
+export function moveCount(level: Level, attempt: Attempt): number {
+  let moves = attempt.tools.length;
+  for (const input of level.inputs) {
+    const given = attempt.inputs.find((v) => sameSlot(v.slot, input.slot))?.octets;
+    if (!given) continue;
+    for (const i of input.editable) if (given[i] !== input.initial[i]) moves++;
+  }
+  return moves;
 }

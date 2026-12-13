@@ -2,9 +2,8 @@ import type { Level } from '../schema';
 
 const M = '255.255.255.0';
 const pc2Ip = { device: 'pc2', iface: 'eth0', field: 'ip' } as const;
-const pc2Mask = { device: 'pc2', iface: 'eth0', field: 'mask' } as const;
 
-/** Sample: put pc2 in the same network as pc1. */
+/** Sample (fill in): type the last two octets of pc2's address so it joins pc1's network. */
 export const ch1_01: Level = {
   id: 'ch1-01',
   chapter: 1,
@@ -13,7 +12,7 @@ export const ch1_01: Level = {
   network: {
     devices: [
       { id: 'pc1', kind: 'pc', interfaces: [{ id: 'eth0', ip: '192.168.1.10', mask: M }] },
-      { id: 'pc2', kind: 'pc', interfaces: [{ id: 'eth0' }] },
+      { id: 'pc2', kind: 'pc', interfaces: [{ id: 'eth0', mask: M }] },
       { id: 'sw', kind: 'switch', interfaces: [{ id: 'p1' }, { id: 'p2' }] },
     ],
     links: [
@@ -22,36 +21,19 @@ export const ch1_01: Level = {
     ],
   },
   layout: { pc1: { x: 120, y: 200 }, sw: { x: 320, y: 200 }, pc2: { x: 520, y: 200 } },
-  lockedSlots: [
-    { device: 'pc1', iface: 'eth0', field: 'ip' },
-    { device: 'pc1', iface: 'eth0', field: 'mask' },
-  ],
-  hand: [
-    { id: 'ip-1-20', kind: 'ip', value: '192.168.1.20' },
-    { id: 'ip-2-20', kind: 'ip', value: '192.168.2.20' },
-    { id: 'mask-24', kind: 'mask', value: M },
-    // With pc1 on /24, a /16 on pc2 still works both ways: accepted as an alternative solution (design.md 8.3).
-    { id: 'mask-16', kind: 'mask', value: '255.255.0.0' },
-  ],
+  inputs: [{ slot: pc2Ip, initial: [192, 168, null, null], editable: [2, 3] }],
   tools: [],
-  goals: [{ flow: { from: 'pc1', to: '192.168.1.20', protocol: 'icmp' }, expect: 'reach' }],
+  goals: [{ flow: { from: 'pc1', to: 'pc2', protocol: 'icmp' }, expect: 'reach' }],
   hints: [{ where: 'hint.ch1-01.where', concept: 'hint.ch1-01.concept', action: 'hint.ch1-01.action' }],
   par: 2,
-  solution: {
-    placements: [
-      { card: 'ip-1-20', slot: pc2Ip },
-      { card: 'mask-24', slot: pc2Mask },
-    ],
-    tools: [],
-  },
+  solution: { inputs: [{ slot: pc2Ip, octets: [192, 168, 1, 20] }], tools: [] },
   misconceptions: [
-    {
-      placements: [
-        { card: 'ip-2-20', slot: pc2Ip },
-        { card: 'mask-24', slot: pc2Mask },
-      ],
-      tools: [],
-    },
+    // Another network.
+    { inputs: [{ slot: pc2Ip, octets: [192, 168, 2, 20] }], tools: [] },
+    // The same address as pc1.
+    { inputs: [{ slot: pc2Ip, octets: [192, 168, 1, 10] }], tools: [] },
+    // The broadcast address.
+    { inputs: [{ slot: pc2Ip, octets: [192, 168, 1, 255] }], tools: [] },
   ],
   introducesTerms: ['ip-address', 'subnet-mask'],
 };

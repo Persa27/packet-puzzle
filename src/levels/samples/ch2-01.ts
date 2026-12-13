@@ -43,27 +43,18 @@ export const ch2_01: Level = {
     ],
   },
   layout: { pc1: { x: 80, y: 200 }, r1: { x: 260, y: 200 }, internet: { x: 460, y: 200 }, server: { x: 640, y: 200 } },
-  lockedSlots: [
-    { device: 'pc1', iface: 'eth0', field: 'ip' },
-    { device: 'pc1', iface: 'eth0', field: 'mask' },
-    // The server is not part of the puzzle: its settings are fixed.
-    { device: 'server', iface: 'eth0', field: 'ip' },
-    { device: 'server', iface: 'eth0', field: 'mask' },
-    { device: 'server', iface: 'eth0', field: 'gateway' },
-  ],
-  hand: [
-    { id: 'gw-router', kind: 'gateway', value: '192.168.1.1' },
-    { id: 'gw-self', kind: 'gateway', value: '192.168.1.10' },
-    { id: 'gw-wan', kind: 'gateway', value: '203.0.113.2' },
-  ],
+  // Only pc1's gateway is typed; the server and the router are not part of the puzzle.
+  inputs: [{ slot: gw, initial: [192, 168, null, null], editable: [2, 3] }],
   tools: [],
   goals: [{ flow: { from: 'pc1', to: '198.51.100.10', protocol: 'http' }, expect: 'reach' }],
   hints: [{ where: 'hint.ch2-01.where', concept: 'hint.ch2-01.concept', action: 'hint.ch2-01.action' }],
-  par: 1,
-  solution: { placements: [{ card: 'gw-router', slot: gw }], tools: [] },
+  par: 2,
+  solution: { inputs: [{ slot: gw, octets: [192, 168, 1, 1] }], tools: [] },
   misconceptions: [
-    { placements: [{ card: 'gw-self', slot: gw }], tools: [] },
-    { placements: [{ card: 'gw-wan', slot: gw }], tools: [] },
+    // pc1 itself.
+    { inputs: [{ slot: gw, octets: [192, 168, 1, 10] }], tools: [] },
+    // An address in another network.
+    { inputs: [{ slot: gw, octets: [192, 168, 2, 1] }], tools: [] },
   ],
   introducesTerms: ['default-gateway', 'nat'],
 };

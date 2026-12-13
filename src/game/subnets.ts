@@ -12,7 +12,7 @@ export function networkKey(ip: string | undefined, mask: string | undefined): st
   return `${formatIPv4((n & prefixMaskBits(prefix)) >>> 0)}/${prefix}`;
 }
 
-/** Device id → the networks its interfaces belong to, with the player's cards applied (DHCP not applied). */
+/** Device id → the networks its interfaces belong to, with the player's input applied (DHCP not applied). */
 export function deviceNetworks(level: Level, s: PlayState): Map<string, string[]> {
   const result = new Map<string, string[]>();
   for (const d of level.network.devices) {
@@ -21,7 +21,7 @@ export function deviceNetworks(level: Level, s: PlayState): Map<string, string[]
     const keys = new Set<string>();
     for (const i of d.interfaces) {
       const value = (field: 'ip' | 'mask') =>
-        views.find((v) => v.ref.iface === i.id && v.ref.field === field)?.value ?? i[field];
+        d.kind === 'internet' ? i[field] : views.find((v) => v.ref.iface === i.id && v.ref.field === field)?.value;
       const key = networkKey(value('ip'), value('mask'));
       if (key) keys.add(key);
     }

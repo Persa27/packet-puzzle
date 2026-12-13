@@ -4,7 +4,7 @@ import type { Network } from '../../src/sim/types';
 import { applyAttempt } from '../../src/levels/apply';
 import { fixtureLevel } from './fixture';
 
-const empty = { placements: [], tools: [] };
+const empty = { inputs: [], tools: [] };
 
 describe('evaluateGoals', () => {
   it('reach goal is met when the flow succeeds', () => {
@@ -43,7 +43,7 @@ describe('isCleared', () => {
 
   it('is false for an invalid attempt instead of throwing', () => {
     const level = fixtureLevel();
-    expect(isCleared(level, { placements: [{ card: 'nope', slot: { device: 'pc2', iface: 'eth0', field: 'ip' } }], tools: [] })).toBe(false);
+    expect(isCleared(level, { inputs: [{ slot: { device: 'pc1', iface: 'eth0', field: 'ip' }, octets: [1, 2, 3, 4] }], tools: [] })).toBe(false);
   });
 });
 

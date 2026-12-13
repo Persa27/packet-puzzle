@@ -1,27 +1,20 @@
 import { describe, it, expect } from 'vitest';
 import { packetRun, packetAt, runDuration, LEG_MS, HOLD_MS } from '../../src/game/packet';
 import { applyAttempt } from '../../src/levels/apply';
-import { simulate } from '../../src/sim/simulate';
+import { evaluateGoals } from '../../src/levels/goals';
 import { ch1_01 } from '../../src/levels/samples/ch1-01';
 import { ch2_01 } from '../../src/levels/samples/ch2-01';
 import type { Attempt, Level } from '../../src/levels/schema';
 
 function run(level: Level, attempt: Attempt) {
   const net = applyAttempt(level, attempt);
-  const flow = level.goals[0]!.flow;
-  return packetRun(net, simulate(net, flow));
+  return packetRun(net, evaluateGoals(net, level.goals)[0]!.result);
 }
 const slot = (device: string, field: 'ip' | 'mask' | 'gateway') => ({ device, iface: 'eth0', field });
 
 describe('packetRun', () => {
   it('goes through the switch to pc2 and back when ch1-01 is solved', () => {
-    const r = run(ch1_01, {
-      placements: [
-        { card: 'ip-1-20', slot: slot('pc2', 'ip') },
-        { card: 'mask-24', slot: slot('pc2', 'mask') },
-      ],
-      tools: [],
-    });
+    const r = run(ch1_01, ch1_01.solution);
     expect(r.steps.map((s) => s.device)).toEqual(['pc1', 'sw', 'pc2', 'sw', 'pc1']);
     expect(r.steps.map((s) => s.direction)).toEqual(['request', 'request', 'request', 'reply', 'reply']);
     expect(r.arrivedAt).toBe(2);
@@ -29,20 +22,20 @@ describe('packetRun', () => {
   });
 
   it('stops at pc1 when pc2 has no address', () => {
-    const r = run(ch1_01, { placements: [], tools: [] });
+    const r = run(ch1_01, { inputs: [], tools: [] });
     expect(r.steps.map((s) => s.device)).toEqual(['pc1']);
     expect(r.arrivedAt).toBeNull();
-    expect(r.failure).toMatchObject({ at: 'pc1', reason: 'HOST_UNREACHABLE' });
+    expect(r.failure).toMatchObject({ at: 'pc1', reason: 'DEST_NO_IP' });
   });
 
   it('crosses the router and the internet to the server and back in ch2-01', () => {
-    const r = run(ch2_01, { placements: [{ card: 'gw-router', slot: slot('pc1', 'gateway') }], tools: [] });
+    const r = run(ch2_01, ch2_01.solution);
     expect(r.steps.map((s) => s.device)).toEqual(['pc1', 'r1', 'internet', 'server', 'internet', 'r1', 'pc1']);
     expect(r.arrivedAt).toBe(3);
   });
 
   it('stops at pc1 when the gateway is pc1 itself', () => {
-    const r = run(ch2_01, { placements: [{ card: 'gw-self', slot: slot('pc1', 'gateway') }], tools: [] });
+    const r = run(ch2_01, { inputs: [{ slot: slot('pc1', 'gateway'), octets: [192, 168, 1, 10] }], tools: [] });
     expect(r.steps.map((s) => s.device)).toEqual(['pc1']);
     expect(r.failure).toMatchObject({ reason: 'GATEWAY_IS_SELF', slot: slot('pc1', 'gateway') });
   });
@@ -68,7 +61,7 @@ describe('packetAt', () => {
 
 describe('NAT on the route', () => {
   it('records the address the router rewrites, going out and coming back', () => {
-    const r = run(ch2_01, { placements: [{ card: 'gw-router', slot: slot('pc1', 'gateway') }], tools: [] });
+    const r = run(ch2_01, ch2_01.solution);
     expect(r.steps[1]).toMatchObject({ device: 'r1', nat: { field: 'src', before: '192.168.1.10', after: '203.0.113.2' } });
     expect(r.steps[5]).toMatchObject({ device: 'r1', nat: { field: 'dst', before: '203.0.113.2', after: '192.168.1.10' } });
     expect(r.steps.filter((s) => s.nat)).toHaveLength(2);

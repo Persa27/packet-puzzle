@@ -1,26 +1,28 @@
-import type { Card, Level } from '../levels/schema';
+import type { Level } from '../levels/schema';
 import type { SlotView } from '../game/slots';
 import type { SlotRef } from '../sim/types';
 import { deviceName, t } from '../i18n';
-import { Droppable, slotKey } from './dnd';
+import { OctetInput } from './OctetInput';
 
 interface Props {
   level: Level;
   device: string | null;
   slots: SlotView[];
-  selectedCard: Card | null;
-  onSlot: (ref: SlotRef) => void;
-  onClear: (ref: SlotRef) => void;
+  onOctet: (ref: SlotRef, index: number, text: string) => void;
+  onPaste: (ref: SlotRef, index: number, text: string) => void;
   onClose?: () => void;
 }
 
-export function SettingsPanel({ level, device, slots, selectedCard, onSlot, onClear, onClose }: Props) {
+const slotId = (r: SlotRef) => `${r.device}:${r.iface}:${r.field}`;
+
+export function SettingsPanel({ level, device, slots, onOctet, onPaste, onClose }: Props) {
   const d = level.network.devices.find((x) => x.id === device);
   const multiIface = (d?.interfaces.length ?? 0) > 1;
+  const name = d ? deviceName(d.id, d.kind) : '';
   return (
     <section className="panel" aria-label={t('ui.settings')}>
       <header className="panel-head">
-        <h2>{d ? deviceName(d.id, d.kind) : t('ui.settings')}</h2>
+        <h2>{d ? name : t('ui.settings')}</h2>
         {onClose && (
           <button type="button" className="panel-close" onClick={onClose}>
             {t('ui.close')}
@@ -33,37 +35,23 @@ export function SettingsPanel({ level, device, slots, selectedCard, onSlot, onCl
         {slots.map((s) => {
           const label = t(`field.${s.ref.field}`);
           const shown = s.ref.field === 'dhcp' && s.value === 'on' ? 'ON' : (s.value ?? t('ui.empty'));
-          const accepts = selectedCard ? String(!s.locked && selectedCard.kind === s.ref.field) : undefined;
           return (
-            <li key={slotKey(s.ref)} className="slot-row">
-              <Droppable id={slotKey(s.ref)} disabled={s.locked}>
-                <button
-                  type="button"
-                  className="slot"
-                  data-field={s.ref.field}
-                  data-accepts={accepts}
-                  data-filled={s.value !== undefined}
-                  disabled={s.locked}
-                  aria-label={`${label}${multiIface ? `（${s.ref.iface}）` : ''}: ${shown}${s.locked ? ` ${t('ui.locked')}` : ''}`}
-                  onClick={() => onSlot(s.ref)}
-                >
-                  <span className="slot-label">
-                    {label}
-                    {multiIface && <small> {s.ref.iface}</small>}
-                  </span>
-                  <span className="slot-value">{shown}</span>
-                  {s.locked && <span className="slot-lock">{t('ui.locked')}</span>}
-                </button>
-              </Droppable>
-              {s.placed && (
-                <button
-                  type="button"
-                  className="slot-remove"
-                  aria-label={`${t('ui.remove')}（${label}）`}
-                  onClick={() => onClear(s.ref)}
-                >
-                  {t('ui.remove')}
-                </button>
+            <li key={slotId(s.ref)} className={`slot${s.input ? ' is-input' : ' is-fixed'}`} data-field={s.ref.field}>
+              <span className="slot-label">
+                {label}
+                {multiIface && <small> {s.ref.iface}</small>}
+                {!s.input && <span className="slot-lock">{t('ui.locked')}</span>}
+              </span>
+              {s.input ? (
+                <OctetInput
+                  label={`${name} の ${label}`}
+                  texts={s.input.texts}
+                  editable={s.input.editable}
+                  onChange={(i, text) => onOctet(s.ref, i, text)}
+                  onPaste={(i, text) => onPaste(s.ref, i, text)}
+                />
+              ) : (
+                <span className="slot-value">{shown}</span>
               )}
             </li>
           );

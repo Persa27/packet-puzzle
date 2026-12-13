@@ -17,11 +17,10 @@
   height: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
     'head head'
-    'board side'
-    'foot foot';
+    'board side';
 }
 .level-head { grid-area: head; display: flex; align-items: center; gap: 16px; padding: 12px 20px; }
 .level-head h1 { font-size: 20px; margin: 0; }
@@ -30,11 +29,6 @@
 .level-board { grid-area: board; min-height: 0; padding: 8px 16px; }
 .level-side { grid-area: side; min-height: 0; overflow: auto; padding: 8px 20px 8px 0; display: grid; gap: 14px; align-content: start; }
 .level-log { display: none; } /* trace log arrives in plan 3 */
-.level-foot {
-  grid-area: foot; display: flex; align-items: center; gap: 16px;
-  padding: 14px 20px; background: rgba(255, 255, 255, 0.85); border-top: 2px solid var(--line);
-  backdrop-filter: blur(6px);
-}
 
 /* ---------- Board ---------- */
 .board { width: 100%; height: 100%; display: block; }
@@ -44,7 +38,6 @@
 .board-device:hover .device-body { stroke: var(--accent); }
 .board-device.is-selected .device-body,
 .board-device:focus-visible .device-body { stroke: var(--accent); stroke-width: 4; }
-.board-device.is-over .device-body { fill: #f1edff; stroke: var(--accent); stroke-width: 4; }
 .device-hit { fill: transparent; }
 .board-device .net-ring { stroke-width: 6; opacity: 0.9; transition: stroke 200ms; }
 .device-name { font: 800 15px var(--font); fill: var(--ink); pointer-events: none; }
@@ -89,15 +82,8 @@
 .bubble-block + .bubble-block { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); }
 .bubble-iface { font-weight: 700; color: var(--ink-soft); font-size: 12.5px; }
 .bubble-line { display: flex; gap: 6px; align-items: baseline; padding: 1px 4px; border-radius: 7px; }
-/* Open lines take cards: a dashed underline in the card kind's colour, like the slots in the panel. */
-.bubble-line.is-open {
-  /* --kind comes from [data-field] */
-  width: 100%; border: none; background: none; font: inherit; text-align: left; cursor: pointer;
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--kind) 55%, transparent);
-}
-.bubble-line.is-open:hover { background: color-mix(in srgb, var(--kind) 10%, white); }
-.bubble-line.is-open[data-accepts='true'] { background: color-mix(in srgb, var(--kind) 18%, white); box-shadow: inset 0 0 0 2px var(--kind); }
-.bubble-line.is-open.is-over { background: color-mix(in srgb, var(--kind) 30%, white); box-shadow: inset 0 0 0 2px var(--kind); }
+/* Typed lines: a thin underline in the field's colour (--kind comes from [data-field]). */
+.bubble-line.is-input { pointer-events: auto; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--kind) 55%, transparent); }
 
 /* Eye button: top-right of an open bubble; on its own when the bubble is folded. */
 .bubble-eye {
@@ -130,26 +116,32 @@
 .panel-close { display: none; }
 .panel-note { color: var(--ink-soft); font-size: 14px; margin: 4px 0; }
 .slots { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.slot-row { display: flex; gap: 6px; align-items: stretch; }
-.slot-row .drop { flex: 1; }
 
-/* A slot is a socket: dashed outline in its kind's color. */
+/* A field row: label on top, then its value or the octet boxes. The frame takes the field's colour. */
 .slot {
   --kind: var(--line);
-  width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px;
-  padding: 10px 12px; border: 2px dashed var(--kind); border-radius: 12px; background: var(--surface);
-  text-align: left; cursor: pointer; transition: background 150ms, opacity 150ms;
+  display: grid; gap: 6px; padding: 10px 12px; border: 2px solid var(--kind); border-radius: 12px;
+  background: color-mix(in srgb, var(--kind) 6%, white);
 }
-.slot[data-filled='true'] { border-style: solid; background: color-mix(in srgb, var(--kind) 10%, white); }
-.slot-label { font-size: 12px; color: var(--ink-soft); }
-.slot-value { grid-column: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
-.slot-lock { grid-row: 1 / span 2; grid-column: 2; font-size: 12px; color: var(--ink-soft); }
-.slot:disabled { cursor: default; border-color: var(--line); background: #f6f7fd; }
-.slot[data-accepts='true'] { background: color-mix(in srgb, var(--kind) 16%, white); border-style: solid; }
-.slot[data-accepts='false'] { opacity: 0.4; }
-.drop.is-over .slot { background: color-mix(in srgb, var(--kind) 24%, white); border-style: solid; }
-.slot-remove { border: none; background: none; color: var(--ink-soft); font-size: 13px; cursor: pointer; padding: 0 6px; }
-.slot-remove:hover { color: var(--ng); }
+.slot.is-fixed { border-color: var(--line); background: #f6f7fd; }
+.slot-label { font-size: 12px; color: var(--ink-soft); display: flex; gap: 6px; align-items: baseline; }
+.slot-lock { margin-left: auto; font-size: 12px; color: var(--ink-soft); }
+.slot-value { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ---------- Octet boxes ---------- */
+.octets { display: inline-flex; align-items: baseline; flex-wrap: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; }
+.octet-cell { display: inline-flex; align-items: baseline; }
+.octet-dot { padding: 0 2px; color: var(--ink-soft); }
+.octet.is-fixed { padding: 0 1px; }
+.octet.is-editable {
+  /* 16px keeps iOS from zooming in on focus. */
+  width: 3.2ch; box-sizing: content-box; padding: 2px 4px; font: inherit; font-size: 16px; text-align: center;
+  border: 2px solid var(--kind, var(--accent)); border-radius: 8px; background: white; color: var(--ink);
+}
+.octet.is-editable:focus { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--kind, var(--accent)) 30%, transparent); }
+.octet.is-editable[aria-invalid='true'] { border-color: var(--ng); background: color-mix(in srgb, var(--ng) 10%, white); color: var(--ng); }
+.slot .octets { font-size: 18px; }
+.bubble .octet.is-editable { padding: 0 2px; border-width: 1.5px; }
 
 .goals ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .goal { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #f6f7fd; }
@@ -161,32 +153,11 @@
 .goal[data-met='false'] .goal-status { color: var(--ng); font-weight: 700; }
 .goal-reason { font-size: 14px; line-height: 1.6; }
 
-/* ---------- Hand: cards are plugs ---------- */
-.hand { flex: 1; display: flex; gap: 12px; overflow-x: auto; padding: 6px 2px; min-height: 76px; align-items: center; }
-.hand-empty { color: var(--ink-soft); margin: 0; }
-.drag { display: inline-block; touch-action: pan-x; -webkit-user-select: none; user-select: none; }
-.drag.is-dragging { opacity: 0.35; }
-.card {
-  --kind: var(--card-ip);
-  position: relative; display: grid; gap: 2px; text-align: left; min-width: 150px;
-  padding: 10px 14px 10px 22px; border: none; border-radius: 14px; cursor: grab;
-  background: var(--surface); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--kind) 45%, white), 0 4px 10px rgba(47, 56, 140, 0.1);
-  transition: transform 120ms;
-}
-.card::before { /* the plug's colored tab */
-  content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 8px; border-radius: 0 6px 6px 0; background: var(--kind);
-}
-.card:hover { transform: translateY(-2px); }
-.card[aria-pressed='true'] { transform: translateY(-6px); box-shadow: inset 0 0 0 3px var(--kind), 0 10px 18px rgba(47, 56, 140, 0.18); }
-.card.is-overlay { cursor: grabbing; transform: rotate(-3deg); box-shadow: inset 0 0 0 3px var(--kind), 0 14px 26px rgba(47, 56, 140, 0.25); }
-.card-kind { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
-.card-value { font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; }
-
-[data-kind='ip'], [data-field='ip'] { --kind: var(--card-ip); }
-[data-kind='mask'], [data-field='mask'] { --kind: var(--card-mask); }
-[data-kind='gateway'], [data-field='gateway'] { --kind: var(--card-gateway); }
-[data-kind='dns'], [data-field='dns'] { --kind: var(--card-dns); }
-[data-kind='dhcp'], [data-field='dhcp'] { --kind: var(--card-dhcp); }
+[data-field='ip'] { --kind: var(--card-ip); }
+[data-field='mask'] { --kind: var(--card-mask); }
+[data-field='gateway'] { --kind: var(--card-gateway); }
+[data-field='dns'] { --kind: var(--card-dns); }
+[data-field='dhcp'] { --kind: var(--card-dhcp); }
 
 
 /* ---------- Clear ---------- */
@@ -197,22 +168,20 @@
 .clear-title { font-size: 44px; font-weight: 800; margin: 0 0 4px; color: var(--accent); }
 .clear-banner button { white-space: nowrap; margin-top: 12px; padding: 10px 22px; border-radius: 999px; border: 2px solid var(--accent); background: white; cursor: pointer; font-weight: 700; }
 
-/* ---------- Phone: board on top, hand at the bottom, settings as a drawer ---------- */
+/* ---------- Phone: board on top, settings as a drawer ---------- */
 @media (max-width: 767px) {
   .level {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'head' 'board' 'foot';
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'head' 'board';
   }
   .level-head { padding: 10px 14px; }
   .level-head h1 { font-size: 17px; }
-  .level-foot { position: relative; z-index: 6; flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 12px; }
-  .card { min-width: 132px; }
   .level-side {
-    position: fixed; left: 0; right: 0; bottom: var(--foot-h, 150px); z-index: 5; max-height: 48vh;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 48vh;
     padding: 14px 14px 20px; background: var(--bg); border-radius: 24px 24px 0 0;
     box-shadow: 0 -12px 30px rgba(47, 56, 140, 0.2);
-    transform: translateY(calc(100% + var(--foot-h, 150px))); transition: transform 220ms ease-out;
+    transform: translateY(100%); transition: transform 220ms ease-out;
   }
   .level.panel-open .level-side { transform: translateY(0); }
   .panel-close { display: inline-block; border: none; background: #eef0fb; border-radius: 999px; padding: 6px 14px; cursor: pointer; }

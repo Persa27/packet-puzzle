@@ -3,20 +3,15 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Board } from '../../src/ui/Board';
-import { initialState, place } from '../../src/game/state';
+import { initialState, setOctet } from '../../src/game/state';
 import { ch1_01 } from '../../src/levels/samples/ch1-01';
 import { ch2_01 } from '../../src/levels/samples/ch2-01';
 
 afterEach(cleanup);
 
 function placed() {
-  let s = initialState(ch1_01);
-  for (const [card, field] of [['ip-1-20', 'ip'], ['mask-24', 'mask']] as const) {
-    const r = place(ch1_01, s, card, { device: 'pc2', iface: 'eth0', field });
-    if (!r.ok) throw new Error();
-    s = r.state;
-  }
-  return s;
+  const ip = { device: 'pc2', iface: 'eth0', field: 'ip' } as const;
+  return setOctet(ch1_01, setOctet(ch1_01, initialState(ch1_01), ip, 2, '1'), ip, 3, '20');
 }
 
 describe('Board', () => {

@@ -2,7 +2,7 @@ import type { Level } from '../../src/levels/schema';
 
 const M = '255.255.255.0';
 
-/** pc1 (fixed) and pc2 (empty) on one switch, plus a rogue-DHCP-capable attacker for tool tests. */
+/** pc1 (fixed) and pc2 (ip typed in the last two octets, mask fixed) on one switch. */
 export function fixtureLevel(): Level {
   return {
     id: 'test-01',
@@ -12,7 +12,7 @@ export function fixtureLevel(): Level {
     network: {
       devices: [
         { id: 'pc1', kind: 'pc', interfaces: [{ id: 'eth0', ip: '192.168.1.10', mask: M }] },
-        { id: 'pc2', kind: 'pc', interfaces: [{ id: 'eth0' }] },
+        { id: 'pc2', kind: 'pc', interfaces: [{ id: 'eth0', mask: M }] },
         { id: 'sw', kind: 'switch', interfaces: [{ id: 'p1' }, { id: 'p2' }] },
       ],
       links: [
@@ -21,24 +21,12 @@ export function fixtureLevel(): Level {
       ],
     },
     layout: { pc1: { x: 0, y: 0 }, pc2: { x: 200, y: 0 }, sw: { x: 100, y: 100 } },
-    lockedSlots: [{ device: 'pc1', iface: 'eth0', field: 'ip' }],
-    hand: [
-      { id: 'ip-ok', kind: 'ip', value: '192.168.1.20' },
-      { id: 'ip-ng', kind: 'ip', value: '192.168.2.20' },
-      { id: 'mask24', kind: 'mask', value: M },
-      { id: 'dhcp-on', kind: 'dhcp', value: 'on' },
-    ],
+    inputs: [{ slot: { device: 'pc2', iface: 'eth0', field: 'ip' }, initial: [192, 168, null, null], editable: [2, 3] }],
     tools: [{ id: 'scan', tool: 'pingScan', cost: 1 }],
-    goals: [{ flow: { from: 'pc1', to: '192.168.1.20', protocol: 'icmp' }, expect: 'reach' }],
+    goals: [{ flow: { from: 'pc1', to: 'pc2', protocol: 'icmp' }, expect: 'reach' }],
     hints: [{ where: 'hint.test.where', concept: 'hint.test.concept', action: 'hint.test.action' }],
     par: 2,
-    solution: {
-      placements: [
-        { card: 'ip-ok', slot: { device: 'pc2', iface: 'eth0', field: 'ip' } },
-        { card: 'mask24', slot: { device: 'pc2', iface: 'eth0', field: 'mask' } },
-      ],
-      tools: [],
-    },
+    solution: { inputs: [{ slot: { device: 'pc2', iface: 'eth0', field: 'ip' }, octets: [192, 168, 1, 20] }], tools: [] },
     misconceptions: [],
     introducesTerms: ['ip'],
   };

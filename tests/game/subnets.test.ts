@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { networkKey, deviceNetworks, networkColors } from '../../src/game/subnets';
-import { initialState, place } from '../../src/game/state';
+import { initialState, setOctet } from '../../src/game/state';
 import { ch1_01 } from '../../src/levels/samples/ch1-01';
 
 describe('subnets', () => {
@@ -13,13 +13,9 @@ describe('subnets', () => {
     expect(networkKey('192.168.1.256', '255.255.255.0')).toBeNull();
     expect(networkKey('192.168.1.1', '255.0.255.0')).toBeNull();
   });
-  it('puts pc1 and pc2 in the same network after placing cards', () => {
-    let s = initialState(ch1_01);
-    for (const [card, field] of [['ip-1-20', 'ip'], ['mask-24', 'mask']] as const) {
-      const r = place(ch1_01, s, card, { device: 'pc2', iface: 'eth0', field });
-      if (!r.ok) throw new Error();
-      s = r.state;
-    }
+  it('puts pc1 and pc2 in the same network after typing the octets', () => {
+    const ip = { device: 'pc2', iface: 'eth0', field: 'ip' } as const;
+    const s = setOctet(ch1_01, setOctet(ch1_01, initialState(ch1_01), ip, 2, '1'), ip, 3, '20');
     const nets = deviceNetworks(ch1_01, s);
     expect(nets.get('pc1')).toEqual(['192.168.1.0/24']);
     expect(nets.get('pc2')).toEqual(nets.get('pc1'));

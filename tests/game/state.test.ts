@@ -1,98 +1,67 @@
 import { describe, it, expect } from 'vitest';
-import { initialState, place, removeFrom, selectCard, handCards, cardAt, toAttempt, dropTarget } from '../../src/game/state';
-import { ch2_01 } from '../../src/levels/samples/ch2-01';
+import { initialState, inputKey, isInvalid, parseOctet, pasteOctets, selectDevice, setOctet, toAttempt } from '../../src/game/state';
+import { moveCount } from '../../src/levels/apply';
 import { ch1_01 } from '../../src/levels/samples/ch1-01';
-import type { PlayState } from '../../src/game/state';
+import { ch1_02 } from '../../src/levels/samples/ch1-02';
 
 const ip = { device: 'pc2', iface: 'eth0', field: 'ip' } as const;
-const mask = { device: 'pc2', iface: 'eth0', field: 'mask' } as const;
-const pc1Ip = { device: 'pc1', iface: 'eth0', field: 'ip' } as const;
 
-function ok(r: ReturnType<typeof place>): PlayState {
-  if (!r.ok) throw new Error(r.reason);
-  return r.state;
-}
+describe('parseOctet', () => {
+  it.each([
+    ['0', 0],
+    ['255', 255],
+    ['010', 10],
+    ['', null],
+    ['256', null],
+    ['-1', null],
+    ['1.5', null],
+    ['abc', null],
+    ['1000', null],
+  ] as const)('%j → %j', (text, expected) => {
+    expect(parseOctet(text)).toBe(expected);
+  });
+  it('isInvalid is true only for non-empty text that does not parse', () => {
+    expect(isInvalid('')).toBe(false);
+    expect(isInvalid('20')).toBe(false);
+    expect(isInvalid('300')).toBe(true);
+  });
+});
 
 describe('play state', () => {
-  it('initialState selects pc2 for ch1-01', () => {
-    expect(initialState(ch1_01)).toEqual({ placements: [], selectedCard: null, selectedDevice: 'pc2' });
+  it('starts from the initial octets and selects the first device with an input', () => {
+    const s = initialState(ch1_01);
+    expect(s).toEqual({ entries: { [inputKey(ip)]: ['192', '168', '', ''] }, selectedDevice: 'pc2' });
+    expect(initialState(ch1_02).entries[inputKey(ip)]).toEqual(['192', '168', '2', '20']);
   });
 
-  it('places a card and removes it from the hand', () => {
-    const s = ok(place(ch1_01, selectCard(initialState(ch1_01), 'ip-1-20'), 'ip-1-20', ip));
-    expect(cardAt(s, ip)).toBe('ip-1-20');
-    expect(handCards(ch1_01, s).map((c) => c.id)).not.toContain('ip-1-20');
-    expect(s.selectedCard).toBeNull();
+  it('setOctet changes an editable box and ignores fixed boxes and unknown slots', () => {
+    let s = setOctet(ch1_01, initialState(ch1_01), ip, 2, '1');
+    expect(s.entries[inputKey(ip)]).toEqual(['192', '168', '1', '']);
+    expect(setOctet(ch1_01, s, ip, 0, '10')).toBe(s);
+    s = setOctet(ch1_01, s, { device: 'pc1', iface: 'eth0', field: 'ip' }, 3, '1');
+    expect(s.entries[inputKey(ip)]).toEqual(['192', '168', '1', '']);
   });
 
-  it('moving a card frees its old slot', () => {
-    const pc1Gw = { device: 'pc1', iface: 'eth0', field: 'gateway' } as const;
-    const pc2Gw = { device: 'pc2', iface: 'eth0', field: 'gateway' } as const;
-    const level = { ...ch1_01, hand: [...ch1_01.hand, { id: 'gw', kind: 'gateway' as const, value: '192.168.1.1' }] };
-    let s = ok(place(level, initialState(level), 'gw', pc1Gw));
-    s = ok(place(level, s, 'gw', pc2Gw));
-    expect(cardAt(s, pc1Gw)).toBeNull();
-    expect(cardAt(s, pc2Gw)).toBe('gw');
-    expect(s.placements).toHaveLength(1);
+  it('pasteOctets fills from the box onward and skips fixed boxes', () => {
+    const s = pasteOctets(ch1_01, initialState(ch1_01), ip, 2, '192.168.1.20');
+    expect(s.entries[inputKey(ip)]).toEqual(['192', '168', '1', '20']);
+    const t = pasteOctets(ch1_01, initialState(ch1_01), ip, 2, '1.30');
+    expect(t.entries[inputKey(ip)]).toEqual(['192', '168', '1', '30']);
   });
 
-  it('placing on an occupied slot returns the previous card to the hand', () => {
-    let s = ok(place(ch1_01, initialState(ch1_01), 'ip-2-20', ip));
-    s = ok(place(ch1_01, s, 'ip-1-20', ip));
-    expect(cardAt(s, ip)).toBe('ip-1-20');
-    expect(handCards(ch1_01, s).map((c) => c.id)).toContain('ip-2-20');
+  it('toAttempt feeds moveCount: two filled blanks are two moves', () => {
+    let s = setOctet(ch1_01, initialState(ch1_01), ip, 2, '1');
+    s = setOctet(ch1_01, s, ip, 3, '20');
+    expect(toAttempt(ch1_01, s)).toEqual({ inputs: [{ slot: ip, octets: [192, 168, 1, 20] }], tools: [] });
+    expect(moveCount(ch1_01, toAttempt(ch1_01, s))).toBe(2);
   });
 
-  it('refuses LOCKED and KIND_MISMATCH without changing state', () => {
-    const s0 = initialState(ch1_01);
-    expect(place(ch1_01, s0, 'ip-1-20', pc1Ip)).toEqual({ ok: false, reason: 'LOCKED' });
-    expect(place(ch1_01, s0, 'mask-24', ip)).toEqual({ ok: false, reason: 'KIND_MISMATCH' });
-    expect(place(ch1_01, s0, 'nope', ip)).toEqual({ ok: false, reason: 'UNKNOWN_CARD' });
+  it('toAttempt turns invalid text into a blank octet', () => {
+    const s = setOctet(ch1_01, initialState(ch1_01), ip, 2, '300');
+    expect(toAttempt(ch1_01, s).inputs[0]!.octets).toEqual([192, 168, null, null]);
   });
 
-  it('removeFrom returns the card to the hand', () => {
-    const s = removeFrom(ok(place(ch1_01, initialState(ch1_01), 'ip-1-20', ip)), ip);
-    expect(cardAt(s, ip)).toBeNull();
-    expect(handCards(ch1_01, s)).toHaveLength(ch1_01.hand.length);
-  });
-
-  it('selectCard toggles the same card off', () => {
-    const s = selectCard(selectCard(initialState(ch1_01), 'ip-1-20'), 'ip-1-20');
-    expect(s.selectedCard).toBeNull();
-  });
-
-  it('toAttempt has no duplicate cards', () => {
-    let s = ok(place(ch1_01, initialState(ch1_01), 'ip-1-20', ip));
-    s = ok(place(ch1_01, s, 'ip-1-20', ip));
-    s = ok(place(ch1_01, s, 'mask-24', mask));
-    const a = toAttempt(s);
-    expect(new Set(a.placements.map((p) => p.card)).size).toBe(a.placements.length);
-    expect(a.tools).toEqual([]);
-  });
-});
-
-describe('dropTarget (card dropped on a device)', () => {
-  it('picks the empty slot of the card kind', () => {
-    expect(dropTarget(ch2_01, initialState(ch2_01), 'gw-router', 'pc1')).toEqual({ device: 'pc1', iface: 'eth0', field: 'gateway' });
-  });
-  it('replaces a card the player placed there', () => {
-    const s = ok(place(ch2_01, initialState(ch2_01), 'gw-self', { device: 'pc1', iface: 'eth0', field: 'gateway' }));
-    expect(dropTarget(ch2_01, s, 'gw-router', 'pc1')).toEqual({ device: 'pc1', iface: 'eth0', field: 'gateway' });
-  });
-  it('never overwrites a value that came with the level', () => {
-    expect(dropTarget(ch2_01, initialState(ch2_01), 'gw-self', 'server')).toBeNull();
-  });
-  it('returns null for locked or slotless devices', () => {
-    expect(dropTarget(ch2_01, initialState(ch2_01), 'gw-self', 'r1')).toBeNull();
-    expect(dropTarget(ch2_01, initialState(ch2_01), 'gw-self', 'internet')).toBeNull();
-  });
-});
-
-describe('place guards', () => {
-  it('refuses router slots and slots that do not exist', () => {
-    const s0 = initialState(ch2_01);
-    expect(place(ch2_01, s0, 'gw-router', { device: 'r1', iface: 'wan', field: 'gateway' })).toEqual({ ok: false, reason: 'LOCKED' });
-    expect(place(ch2_01, s0, 'gw-router', { device: 'pc1', iface: 'eth9', field: 'gateway' })).toEqual({ ok: false, reason: 'UNKNOWN_SLOT' });
-    expect(place(ch2_01, s0, 'gw-router', { device: 'nope', iface: 'eth0', field: 'gateway' })).toEqual({ ok: false, reason: 'UNKNOWN_SLOT' });
+  it('selectDevice', () => {
+    expect(selectDevice(initialState(ch1_01), 'pc1').selectedDevice).toBe('pc1');
   });
 });

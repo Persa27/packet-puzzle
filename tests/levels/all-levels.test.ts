@@ -18,13 +18,13 @@ describe.each(levels.map((l) => [l.id, l] as const))('level %s', (_id, level) =>
     expect(LevelSchema.safeParse(level).success).toBe(true);
   });
   it('is not cleared initially', () => {
-    expect(isCleared(level, { placements: [], tools: [] })).toBe(false);
+    expect(isCleared(level, { inputs: [], tools: [] })).toBe(false);
   });
   it('is cleared by its solution', () => {
     expect(isCleared(level, level.solution)).toBe(true);
   });
   it('solution uses par moves', () => {
-    expect(moveCount(level.solution)).toBe(level.par);
+    expect(moveCount(level, level.solution)).toBe(level.par);
   });
   it('is not cleared by any misconception', () => {
     for (const m of level.misconceptions) expect(isCleared(level, m)).toBe(false);

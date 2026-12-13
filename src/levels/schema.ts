@@ -51,9 +51,6 @@ export const FlowSchema: z.ZodType<Flow> = z.object({
   port: z.number().optional(),
 });
 
-/** A setting card. A dhcp card's value is 'on'. */
-export const CardSchema = z.object({ id: z.string(), kind: SlotFieldSchema, value: z.string() });
-
 export const ToolCardSchema = z
   .object({
     id: z.string(),
@@ -63,10 +60,23 @@ export const ToolCardSchema = z
   })
   .refine((t) => t.tool !== 'fakeDhcp' || t.pool !== undefined, { message: 'fakeDhcp requires pool' });
 
-export const PlacementSchema = z.object({ card: z.string(), slot: SlotRefSchema });
+/** One octet: an integer 0-255, or null while blank. */
+export const OctetSchema = z.number().int().min(0).max(255).nullable();
+const OctetsSchema = z.tuple([OctetSchema, OctetSchema, OctetSchema, OctetSchema]);
+
+/** A field the player types in, octet by octet. Octets outside `editable` are fixed and must be filled. */
+export const InputSchema = z
+  .object({
+    slot: SlotRefSchema.refine((r) => r.field !== 'dhcp', { message: 'dhcp cannot be typed' }),
+    initial: OctetsSchema,
+    editable: z.array(z.number().int().min(0).max(3)).min(1),
+  })
+  .refine((i) => i.initial.every((o, idx) => i.editable.includes(idx) || o !== null), { message: 'fixed octets must be filled' });
+
+export const InputValueSchema = z.object({ slot: SlotRefSchema, octets: z.array(OctetSchema).length(4) });
 /** `tool` is a ToolCard id, `by` is the device that uses it. */
 export const ToolUseSchema = z.object({ tool: z.string(), by: z.string() });
-export const AttemptSchema = z.object({ placements: z.array(PlacementSchema), tools: z.array(ToolUseSchema) });
+export const AttemptSchema = z.object({ inputs: z.array(InputValueSchema), tools: z.array(ToolUseSchema) });
 export const GoalSchema = z.object({ flow: FlowSchema, expect: z.enum(['reach', 'block']), via: z.string().optional() });
 /** i18n keys for the three hint tiers. */
 export const HintSchema = z.object({ where: z.string(), concept: z.string(), action: z.string() });
@@ -79,8 +89,8 @@ export const LevelSchema = z.object({
   title: z.string(),
   network: NetworkSchema,
   layout: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),
-  lockedSlots: z.array(SlotRefSchema),
-  hand: z.array(CardSchema),
+  /** Every slot not listed here is fixed. */
+  inputs: z.array(InputSchema),
   tools: z.array(ToolCardSchema),
   energy: z.number().int().nonnegative().optional(),
   goals: z.array(GoalSchema).min(1),
@@ -91,10 +101,11 @@ export const LevelSchema = z.object({
   introducesTerms: z.array(z.string()),
 });
 
-export type Card = z.infer<typeof CardSchema>;
 export type ToolCard = z.infer<typeof ToolCardSchema>;
 export type ToolKind = ToolCard['tool'];
-export type Placement = z.infer<typeof PlacementSchema>;
+export type Octet = z.infer<typeof OctetSchema>;
+export type Input = z.infer<typeof InputSchema>;
+export type InputValue = z.infer<typeof InputValueSchema>;
 export type ToolUse = z.infer<typeof ToolUseSchema>;
 export type Attempt = z.infer<typeof AttemptSchema>;
 export type Goal = z.infer<typeof GoalSchema>;

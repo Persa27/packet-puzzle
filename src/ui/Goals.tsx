@@ -23,7 +23,7 @@ export function Goals({ level, goals, results }: Props) {
           return (
             <li key={i} className="goal" data-met={r ? String(r.met) : undefined}>
               <span className="goal-flow">
-                {t('ui.goalFlow', { from: name(g.flow.from), to: g.flow.to })}
+                {t('ui.goalFlow', { from: name(g.flow.from), to: name(g.flow.to) })}
                 <small> {t(`protocol.${g.flow.protocol}`)}</small> {t(`goal.${g.expect}`)}
               </span>
               <span className="goal-status">{r && t(r.met ? 'ui.goalMet' : 'ui.goalNotMet')}</span>

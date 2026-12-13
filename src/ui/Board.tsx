@@ -3,21 +3,19 @@ import type { Level } from '../levels/schema';
 import type { PlayState } from '../game/state';
 import { deviceNetworks, networkColors } from '../game/subnets';
 import { bubbleInfo, type BubbleBlock, type BubbleLine } from '../game/slots';
-import type { Card } from '../levels/schema';
 import { LEG_MS, packetAt, runDuration, type PacketRun } from '../game/packet';
 import { deviceName, t } from '../i18n';
 import type { Device, SlotRef } from '../sim/types';
-import { useDroppable } from '@dnd-kit/core';
-import { bubbleKey, deviceKey } from './dnd';
+import { OctetInput } from './OctetInput';
 
 interface Props {
   level: Level;
   state: PlayState;
   onSelectDevice: (id: string) => void;
-  /** a line in a bubble was tapped (tap-to-place) */
-  onSlot?: (ref: SlotRef) => void;
-  /** the card picked in the hand, to light up the bubble lines it fits */
-  selectedCard?: Card | null;
+  /** a box in a bubble was typed in */
+  onOctet?: (ref: SlotRef, index: number, text: string) => void;
+  /** a dotted address was pasted into a box in a bubble */
+  onPaste?: (ref: SlotRef, index: number, text: string) => void;
   /** packet routes to animate, one per goal */
   runs?: PacketRun[];
   /** called once per goal when its packet first arrives (reach goal) or stops (block goal) */
@@ -54,7 +52,7 @@ function usePortrait() {
   return [ref, portrait] as const;
 }
 
-export function Board({ level, state, onSelectDevice, onSlot, selectedCard = null, runs = [], onMilestone, faults = [] }: Props) {
+export function Board({ level, state, onSelectDevice, onOctet, onPaste, runs = [], onMilestone, faults = [] }: Props) {
   const [svgRef, portrait] = usePortrait();
   const raw = (id: string) => level.layout[id] ?? { x: 0, y: 0 };
   const xs = level.network.devices.map((d) => raw(d.id).x);
@@ -132,8 +130,8 @@ export function Board({ level, state, onSelectDevice, onSlot, selectedCard = nul
             color={color}
             folded={hidden.has(d.id)}
             onToggle={() => toggle(d.id)}
-            onSlot={onSlot}
-            selectedCard={selectedCard}
+            onOctet={onOctet}
+            onPaste={onPaste}
             faults={faults}
             links={level.network.links}
             peers={level.network.devices}
@@ -155,8 +153,6 @@ interface NodeProps {
 }
 
 function DeviceNode({ device: d, pos: p, colors, selected, onSelect }: NodeProps) {
-  const droppable = d.kind !== 'switch' && d.kind !== 'internet';
-  const { setNodeRef, isOver } = useDroppable({ id: deviceKey(d.id), disabled: !droppable });
   const label = deviceName(d.id, d.kind);
   const name = label === t(`device.${d.kind}`) ? label : `${label}（${t(`device.${d.kind}`)}）`;
   const w = boxWidth(label);
@@ -168,7 +164,7 @@ function DeviceNode({ device: d, pos: p, colors, selected, onSelect }: NodeProps
       tabIndex={0}
       aria-label={name}
       aria-pressed={selected}
-      className={`board-device kind-${d.kind}${selected ? ' is-selected' : ''}${isOver ? ' is-over' : ''}`}
+      className={`board-device kind-${d.kind}${selected ? ' is-selected' : ''}`}
       transform={`translate(${p.x} ${p.y})`}
       onClick={() => onSelect(d.id)}
       onKeyDown={(e) => {
@@ -178,16 +174,6 @@ function DeviceNode({ device: d, pos: p, colors, selected, onSelect }: NodeProps
         }
       }}
     >
-      {/* Drop target. It sits inside the <g>: dnd-kit undoes an element's own CSS transform when
-          measuring, and the <g>'s translate() counts as one, which would put the target at the origin. */}
-      <rect
-        ref={(el) => setNodeRef(el as unknown as HTMLElement | null)}
-        className="device-hit"
-        x={-w / 2 - 12}
-        y={-40}
-        width={w + 24}
-        height={80}
-      />
       {colors.map((c, i) => {
         const g = 9 + i * 8;
         return (
@@ -214,18 +200,18 @@ interface BubbleProps {
   color: string | undefined;
   folded: boolean;
   onToggle: () => void;
-  onSlot: ((ref: SlotRef) => void) | undefined;
-  selectedCard: Card | null;
+  onOctet: Props['onOctet'];
+  onPaste: Props['onPaste'];
   faults: SlotRef[];
   links: Level['network']['links'];
   peers: Device[];
 }
 
 /**
- * A gently floating speech bubble with the device's network settings. Open lines take cards (tap or drop);
+ * A gently floating speech bubble with the device's network settings. Typed fields show their octet boxes;
  * the eye button folds the bubble into a small button and back.
  */
-function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, onSlot, selectedCard, faults, links, peers }: BubbleProps) {
+function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, onOctet, onPaste, faults, links, peers }: BubbleProps) {
   const name = deviceName(device.id, device.kind);
   const w = boxWidth(name);
   const box =
@@ -267,8 +253,8 @@ function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, on
                     key={line.slot.field}
                     device={name}
                     line={line}
-                    onSlot={onSlot}
-                    selectedCard={selectedCard}
+                    onOctet={onOctet}
+                    onPaste={onPaste}
                     fault={faults.some((f) => f.device === line.slot.device && f.iface === line.slot.iface && f.field === line.slot.field)}
                   />
                 ))}
@@ -286,40 +272,33 @@ function shownValue(line: BubbleLine): string {
   return line.slot.field === 'dhcp' ? 'ON' : line.value;
 }
 
-/** One line of a bubble. Open lines are buttons and drop targets for cards of their kind. */
+/** One line of a bubble: a label and either the value or the octet boxes to type it. */
 interface RowProps {
   device: string;
   line: BubbleLine;
-  onSlot: BubbleProps['onSlot'];
-  selectedCard: Card | null;
+  onOctet: Props['onOctet'];
+  onPaste: Props['onPaste'];
   fault: boolean;
 }
 
-function BubbleRow({ device, line, onSlot, selectedCard, fault }: RowProps) {
-  const { setNodeRef, isOver } = useDroppable({ id: bubbleKey(line.slot), disabled: line.locked });
+function BubbleRow({ device, line, onOctet, onPaste, fault }: RowProps) {
   const label = <span className="bubble-label">{t(`bubble.${line.slot.field}`)}</span>;
-  const value = <span className={line.value === null ? 'bubble-value is-unset' : 'bubble-value'}>{shownValue(line)}</span>;
-  if (line.locked) {
-    return (
-      <div className={`bubble-line is-locked${fault ? ' is-fault' : ''}`} data-field={line.slot.field}>
-        {label}
-        {value}
-      </div>
-    );
-  }
+  const { input } = line;
   return (
-    <button
-      ref={setNodeRef}
-      type="button"
-      className={`bubble-line is-open${isOver ? ' is-over' : ''}${fault ? ' is-fault' : ''}`}
-      data-field={line.slot.field}
-      data-accepts={selectedCard ? String(selectedCard.kind === line.slot.field) : undefined}
-      aria-label={`${device} の ${t(`field.${line.slot.field}`)}：${shownValue(line)}`}
-      onClick={() => onSlot?.(line.slot)}
-    >
+    <div className={`bubble-line${input ? ' is-input' : ''}${fault ? ' is-fault' : ''}`} data-field={line.slot.field}>
       {label}
-      {value}
-    </button>
+      {input ? (
+        <OctetInput
+          label={`${device} の ${t(`field.${line.slot.field}`)}`}
+          texts={input.texts}
+          editable={input.editable}
+          onChange={(i, text) => onOctet?.(line.slot, i, text)}
+          onPaste={(i, text) => onPaste?.(line.slot, i, text)}
+        />
+      ) : (
+        <span className={line.value === null ? 'bubble-value is-unset' : 'bubble-value'}>{shownValue(line)}</span>
+      )}
+    </div>
   );
 }
 
