@@ -1,21 +1,38 @@
 import type { ReactNode } from 'react';
+import { useDraggable, useDroppable } from '@dnd-kit/core';
 import type { SlotField, SlotRef } from '../sim/types';
 
 export function slotKey(ref: SlotRef): string {
   return `slot:${ref.device}:${ref.iface}:${ref.field}`;
 }
 
-export function parseSlotKey(key: string): SlotRef | null {
-  const [tag, device, iface, field] = key.split(':');
-  if (tag !== 'slot' || !device || !iface || !field) return null;
-  return { device, iface, field: field as SlotField };
+export function deviceKey(id: string): string {
+  return `device:${id}`;
 }
 
-/** Placeholder until drag and drop is wired in (Task 6). */
-export function Draggable({ children }: { id: string; children: ReactNode }) {
-  return <>{children}</>;
+/** A drop target id is either a slot ('slot:dev:iface:field') or a device ('device:id'). */
+export function parseDropKey(key: string): { slot: SlotRef } | { device: string } | null {
+  const [tag, a, b, c] = key.split(':');
+  if (tag === 'slot' && a && b && c) return { slot: { device: a, iface: b, field: c as SlotField } };
+  if (tag === 'device' && a) return { device: a };
+  return null;
 }
 
-export function Droppable({ children }: { id: string; disabled?: boolean; children: ReactNode }) {
-  return <>{children}</>;
+/** Makes a hand card draggable. A short move (< 6px) still counts as a tap. */
+export function Draggable({ id, children }: { id: string; children: ReactNode }) {
+  const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id });
+  return (
+    <span ref={setNodeRef} {...listeners} {...attributes} role={undefined} tabIndex={undefined} className={`drag${isDragging ? ' is-dragging' : ''}`}>
+      {children}
+    </span>
+  );
+}
+
+export function Droppable({ id, disabled, children }: { id: string; disabled?: boolean; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id, disabled: disabled ?? false });
+  return (
+    <div ref={setNodeRef} className={`drop${isOver ? ' is-over' : ''}`}>
+      {children}
+    </div>
+  );
 }

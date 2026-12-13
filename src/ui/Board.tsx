@@ -2,7 +2,9 @@ import type { Level } from '../levels/schema';
 import type { PlayState } from '../game/state';
 import { deviceNetworks, networkColors } from '../game/subnets';
 import { t } from '../i18n';
-import type { DeviceKind } from '../sim/types';
+import type { Device, DeviceKind } from '../sim/types';
+import { useDroppable } from '@dnd-kit/core';
+import { deviceKey } from './dnd';
 
 interface Props {
   level: Level;
@@ -38,40 +40,58 @@ export function Board({ level, state, onSelectDevice }: Props) {
         const b = pos(l.b.device);
         return <line key={i} data-link className="board-link" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
       })}
-      {level.network.devices.map((d) => {
-        const p = pos(d.id);
-        const netColors = (nets.get(d.id) ?? []).map((k) => colors.get(k) ?? '');
-        const selected = state.selectedDevice === d.id;
-        const name = `${d.id.toUpperCase()}（${t(`device.${d.kind}`)}）`;
-        return (
-          <g
-            key={d.id}
-            data-device={d.id}
-            data-net-color={netColors.join(' ')}
-            role="button"
-            tabIndex={0}
-            aria-label={name}
-            aria-pressed={selected}
-            className={`board-device kind-${d.kind}${selected ? ' is-selected' : ''}`}
-            transform={`translate(${p.x} ${p.y})`}
-            onClick={() => onSelectDevice(d.id)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') onSelectDevice(d.id);
-            }}
-          >
-            {netColors.map((c, i) => (
-              <circle key={i} className="net-ring" r={44 + i * 7} fill="none" stroke={c} />
-            ))}
-            <rect className="device-body" x={-34} y={-26} width={68} height={52} rx={14} />
-            <text className="device-glyph" y={4} textAnchor="middle">
-              {KIND_GLYPH[d.kind]}
-            </text>
-            <text className="device-label" y={64} textAnchor="middle">
-              {d.id.toUpperCase()}
-            </text>
-          </g>
-        );
-      })}
+      {level.network.devices.map((d) => (
+        <DeviceNode
+          key={d.id}
+          device={d}
+          pos={pos(d.id)}
+          colors={(nets.get(d.id) ?? []).map((k) => colors.get(k) ?? '')}
+          selected={state.selectedDevice === d.id}
+          onSelect={onSelectDevice}
+        />
+      ))}
     </svg>
+  );
+}
+
+interface NodeProps {
+  device: Device;
+  pos: { x: number; y: number };
+  colors: string[];
+  selected: boolean;
+  onSelect: (id: string) => void;
+}
+
+function DeviceNode({ device: d, pos: p, colors, selected, onSelect }: NodeProps) {
+  const droppable = d.kind !== 'switch' && d.kind !== 'internet';
+  const { setNodeRef, isOver } = useDroppable({ id: deviceKey(d.id), disabled: !droppable });
+  const name = `${d.id.toUpperCase()}（${t(`device.${d.kind}`)}）`;
+  return (
+    <g
+      ref={(el) => setNodeRef(el as unknown as HTMLElement | null)}
+      data-device={d.id}
+      data-net-color={colors.join(' ')}
+      role="button"
+      tabIndex={0}
+      aria-label={name}
+      aria-pressed={selected}
+      className={`board-device kind-${d.kind}${selected ? ' is-selected' : ''}${isOver ? ' is-over' : ''}`}
+      transform={`translate(${p.x} ${p.y})`}
+      onClick={() => onSelect(d.id)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') onSelect(d.id);
+      }}
+    >
+      {colors.map((c, i) => (
+        <circle key={i} className="net-ring" r={44 + i * 7} fill="none" stroke={c} />
+      ))}
+      <rect className="device-body" x={-34} y={-26} width={68} height={52} rx={14} />
+      <text className="device-glyph" y={4} textAnchor="middle">
+        {KIND_GLYPH[d.kind]}
+      </text>
+      <text className="device-label" y={64} textAnchor="middle">
+        {d.id.toUpperCase()}
+      </text>
+    </g>
   );
 }
