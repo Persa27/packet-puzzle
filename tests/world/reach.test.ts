@@ -56,3 +56,10 @@ describe('routePoints and income', () => {
     expect(incomePerSecond(reachability(world, progress({ entries: typed, weapons: ['gateway'] })))).toBeCloseTo(0.8);
   });
 });
+
+describe('reachability with a borrowed address', () => {
+  it('does not count a device whose address belongs to another device', () => {
+    const p = progress({ weapons: ['gateway'], entries: { ...typed, 'pc2:eth0:ip': ['192', '168', '2', '20'] } });
+    expect(reachability(world, p).get('pc2')!.ok).toBe(false);
+  });
+});

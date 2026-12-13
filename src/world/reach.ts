@@ -41,7 +41,10 @@ export function reachability(world: World, p: Progress): Map<string, Reach> {
       const goal = { flow: { from: origin, to: d.hostname ?? d.id, protocol: 'icmp' as const }, expect: 'reach' as const };
       const [g] = evaluateGoals(net, [goal]);
       if (!g) continue;
-      const r: Reach = { device: d.id, origin, ok: g.met, result: g.result, points: routePoints(g.result) };
+      // The packet must arrive at this device, not at another one that has the same address.
+      const deliveredTo = g.result.trace.find((h) => h.direction === 'request' && h.event === 'deliver')?.device;
+      const ok = g.met && deliveredTo === d.id;
+      const r: Reach = { device: d.id, origin, ok, result: g.result, points: ok ? routePoints(g.result) : 0 };
       if (!best || (r.ok && (!best.ok || r.points > best.points))) best = r;
     }
     if (best) out.set(d.id, best);
