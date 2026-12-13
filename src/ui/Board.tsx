@@ -6,7 +6,9 @@ import { bubbleInfo, type BubbleBlock, type BubbleLine } from '../game/slots';
 import { LEG_MS, packetAt, runDuration, type PacketRun } from '../game/packet';
 import { deviceName, t } from '../i18n';
 import type { Device, SlotRef } from '../sim/types';
+import type { GatewayLink } from '../game/gateway';
 import { OctetInput } from './OctetInput';
+import { useViewport } from './useViewport';
 
 interface Props {
   scene: Scene;
@@ -24,7 +26,22 @@ interface Props {
   onMilestone?: (runs: PacketRun[], goal: number) => void;
   /** slots to blink: the likely cause of a stopped packet */
   faults?: SlotRef[];
+  /** devices drawn switched off */
+  offline?: ReadonlySet<string>;
+  /** devices a packet has reached at least once */
+  opened?: ReadonlySet<string>;
+  /** links packets are flowing over now, keyed by linkKey */
+  liveLinks?: ReadonlySet<string>;
+  areaLabels?: { name: string; x: number; y: number }[];
+  /** short faded stubs toward hidden devices */
+  fogLinks?: { from: string; dx: number; dy: number }[];
+  gateways?: GatewayLink[];
+  /** when `key` changes, the view eases to centre on (x, y) */
+  focus?: { x: number; y: number; key: string };
 }
+
+/** The key of a link between two devices, the same whichever end comes first. */
+export const linkKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
 const PAD = 90;
 /** Room for the speech bubbles: above the devices, or to their right when the board is drawn vertically. */
@@ -54,7 +71,24 @@ function usePortrait() {
   return [ref, portrait] as const;
 }
 
-export function Board({ scene, entries, selected = null, onSelectDevice, onOctet, onPaste, runs = [], onMilestone, faults = [] }: Props) {
+export function Board({
+  scene,
+  entries,
+  selected = null,
+  onSelectDevice,
+  onOctet,
+  onPaste,
+  runs = [],
+  onMilestone,
+  faults = [],
+  offline,
+  opened,
+  liveLinks,
+  areaLabels = [],
+  fogLinks = [],
+  gateways = [],
+  focus,
+}: Props) {
   const [svgRef, portrait] = usePortrait();
   const raw = (id: string) => scene.layout[id] ?? { x: 0, y: 0 };
   const xs = scene.network.devices.map((d) => raw(d.id).x);
@@ -96,14 +130,59 @@ export function Board({ scene, entries, selected = null, onSelectDevice, onOctet
 
   const nets = deviceNetworks(scene, entries);
   const colors = networkColors([...nets.values()].flat());
+  const viewport = useViewport({ x: minX, y: minY, w: maxX - minX, h: maxY - minY });
+  const focusKey = focus?.key;
+  const focusRef = useRef(viewport.focus);
+  useEffect(() => {
+    focusRef.current = viewport.focus;
+  });
+  useEffect(() => {
+    if (focus && focusKey !== undefined) {
+      const p = transpose ? { x: focus.y, y: focus.x } : focus;
+      focusRef.current(p.x, p.y);
+    }
+    // Only a new key moves the view; the point itself may be recomputed on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey]);
+  const shift = (dx: number, dy: number) => (transpose ? { dx: dy, dy: dx } : { dx, dy });
 
   return (
-    <svg ref={svgRef} className="board" viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} role="group" aria-label={t('ui.board')}>
-      {scene.network.links.map((l, i) => {
+    <svg ref={svgRef} className="board" viewBox={viewport.viewBox} role="group" aria-label={t('ui.board')} {...viewport.handlers}>
+      <defs>
+        <marker id="gw-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" className="gw-head" />
+        </marker>
+      </defs>
+      {areaLabels.map((a) => {
+        const p = transpose ? { x: a.y, y: a.x } : a;
+        return (
+          <text key={a.name} className="area-label" x={p.x} y={p.y} textAnchor="middle">
+            {a.name}
+          </text>
+        );
+      })}
+      {scene.network.links.map((l) => {
         const a = pos(l.a.device);
         const b = pos(l.b.device);
-        return <line key={i} data-link className="board-link" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+        const key = linkKey(l.a.device, l.b.device);
+        const live = liveLinks?.has(key) ?? false;
+        return <line key={key} data-link={key} className={`board-link${live ? ' is-live' : ''}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
       })}
+      {fogLinks.map((f, i) => {
+        const a = pos(f.from);
+        const { dx, dy } = shift(f.dx, f.dy);
+        return (
+          <g key={`${f.from}-${i}`} data-fog={f.from} className="fog-link">
+            <line x1={a.x} y1={a.y} x2={a.x + dx} y2={a.y + dy} />
+            <text x={a.x + dx * 1.18} y={a.y + dy * 1.18 + 7} textAnchor="middle">
+              ？
+            </text>
+          </g>
+        );
+      })}
+      {gateways.map((g) => (
+        <GatewayArrow key={g.from} link={g} pos={pos} side={sides.get(g.from) ?? 'top'} />
+      ))}
       {scene.network.devices.map((d) => (
         <DeviceNode
           key={d.id}
@@ -111,6 +190,8 @@ export function Board({ scene, entries, selected = null, onSelectDevice, onOctet
           pos={pos(d.id)}
           colors={(nets.get(d.id) ?? []).map((k) => colors.get(k) ?? '')}
           selected={selected === d.id}
+          offline={offline?.has(d.id) ?? false}
+          opened={opened?.has(d.id) ?? false}
           onSelect={onSelectDevice}
         />
       ))}
@@ -151,10 +232,12 @@ interface NodeProps {
   pos: { x: number; y: number };
   colors: string[];
   selected: boolean;
+  offline: boolean;
+  opened: boolean;
   onSelect: (id: string) => void;
 }
 
-function DeviceNode({ device: d, pos: p, colors, selected, onSelect }: NodeProps) {
+function DeviceNode({ device: d, pos: p, colors, selected, offline, opened, onSelect }: NodeProps) {
   const label = deviceName(d.id, d.kind);
   const name = label === t(`device.${d.kind}`) ? label : `${label}（${t(`device.${d.kind}`)}）`;
   const w = boxWidth(label);
@@ -166,7 +249,7 @@ function DeviceNode({ device: d, pos: p, colors, selected, onSelect }: NodeProps
       tabIndex={0}
       aria-label={name}
       aria-pressed={selected}
-      className={`board-device kind-${d.kind}${selected ? ' is-selected' : ''}`}
+      className={`board-device kind-${d.kind}${selected ? ' is-selected' : ''}${offline ? ' is-offline' : ''}${opened ? ' is-opened' : ''}`}
       transform={`translate(${p.x} ${p.y})`}
       onClick={() => onSelect(d.id)}
       onKeyDown={(e) => {
@@ -186,6 +269,72 @@ function DeviceNode({ device: d, pos: p, colors, selected, onSelect }: NodeProps
       <text className="device-name" y={5} textAnchor="middle">
         {label}
       </text>
+      {offline && (
+        <text className="device-offline" y={46} textAnchor="middle">
+          {t('ui.offline')}
+        </text>
+      )}
+      {opened && !offline && (
+        <g className="device-opened" transform={`translate(${w / 2} -26)`} aria-hidden="true">
+          <circle r={10} />
+          <path d="M-4.5 0 L-1 3.5 L5 -3.5" />
+        </g>
+      )}
+    </g>
+  );
+}
+
+interface GatewayArrowProps {
+  link: GatewayLink;
+  pos: (id: string) => { x: number; y: number };
+  side: Side;
+}
+
+/** Where a device's gateway points: a curved arrow to the device that has that address, or a question mark. */
+function GatewayArrow({ link, pos, side }: GatewayArrowProps) {
+  const a = pos(link.from);
+  // Bow away from the bubble so the arrow stays visible.
+  const bow = side === 'top' ? 1 : -1;
+  let path: string;
+  let mid: { x: number; y: number };
+  let end: { x: number; y: number } | null = null;
+  if (link.state === 'self') {
+    const y = a.y + bow * 30;
+    path = `M ${a.x - 20} ${y} C ${a.x - 60} ${y + bow * 70}, ${a.x + 60} ${y + bow * 70}, ${a.x + 20} ${y}`;
+    mid = { x: a.x, y: y + bow * 62 };
+  } else if (link.to === null || link.state === 'nobody') {
+    const y = a.y + bow * 34;
+    end = { x: a.x + 70, y: y + bow * 30 };
+    path = `M ${a.x + 10} ${y} Q ${a.x + 40} ${y + bow * 40}, ${end.x} ${end.y}`;
+    mid = { x: a.x + 40, y: y + bow * 40 };
+  } else {
+    const b = pos(link.to);
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    // A normal to the straight line, turned to the side away from the bubble.
+    let nx = -(b.y - a.y) / len;
+    let ny = (b.x - a.x) / len;
+    if (ny * bow < 0 || (ny === 0 && nx * bow < 0)) [nx, ny] = [-nx, -ny];
+    const off = 26;
+    const c = { x: (a.x + b.x) / 2 + nx * 60, y: (a.y + b.y) / 2 + ny * 60 };
+    path = `M ${a.x + nx * off} ${a.y + ny * off} Q ${c.x} ${c.y}, ${b.x + nx * off} ${b.y + ny * off}`;
+    mid = { x: (a.x + b.x) / 4 + c.x / 2, y: (a.y + b.y) / 4 + c.y / 2 };
+  }
+  return (
+    <g data-gateway-from={link.from} data-gateway-state={link.state} className={`gw-arrow gw-${link.state}`}>
+      <path d={path} markerEnd="url(#gw-head)" />
+      <text className="gw-label" x={mid.x} y={mid.y + bow * 20} textAnchor="middle">
+        {t(`gw.${link.state}`)}
+      </text>
+      {link.state === 'outside' && (
+        <text className="gw-cross" x={mid.x} y={mid.y + 7} textAnchor="middle">
+          ✕
+        </text>
+      )}
+      {end && (
+        <text className="gw-unknown" x={end.x + 14} y={end.y + 7} textAnchor="middle">
+          ？
+        </text>
+      )}
     </g>
   );
 }

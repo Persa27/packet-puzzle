@@ -258,3 +258,24 @@
   from { transform: scale(0.7); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }
+
+/* The growing map */
+.board { touch-action: none; cursor: grab; }
+.board:active { cursor: grabbing; }
+.area-label { font-size: 22px; font-weight: 700; fill: var(--accent); opacity: 0.35; pointer-events: none; }
+.board-link.is-live { stroke: var(--accent); stroke-dasharray: 10 12; animation: link-flow 900ms linear infinite; }
+@keyframes link-flow { to { stroke-dashoffset: -22; } }
+.fog-link line { stroke: var(--line); stroke-width: 4; stroke-dasharray: 4 8; opacity: 0.5; }
+.fog-link text { font-size: 22px; font-weight: 700; fill: var(--line); }
+.board-device.is-offline .device-body { fill: #eceef3; stroke-dasharray: 6 5; }
+.board-device.is-offline .device-name { fill: #9aa0b4; }
+.device-offline { font-size: 13px; fill: #9aa0b4; }
+.device-opened circle { fill: var(--accent); }
+.device-opened path { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.gw-arrow path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 7 6; }
+.gw-head { fill: var(--accent); }
+.gw-arrow:not(.gw-ok) path { stroke: #e0607e; }
+.gw-label { font-size: 13px; font-weight: 700; fill: var(--accent); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+.gw-arrow:not(.gw-ok) .gw-label { fill: #e0607e; }
+.gw-cross, .gw-unknown { font-size: 22px; font-weight: 700; fill: #e0607e; }
+@media (prefers-reduced-motion: reduce) { .board-link.is-live { animation: none; } }
