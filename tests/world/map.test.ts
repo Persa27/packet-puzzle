@@ -1,22 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ja } from '../../src/i18n/ja';
 import { world } from '../../src/world/map';
-import { buy, initialProgress, settle, typeOctet } from '../../src/world/progress';
-import { WorldSchema, type Progress, type Step } from '../../src/world/schema';
+import { initialProgress, settle, typeOctet } from '../../src/world/progress';
+import { WorldSchema } from '../../src/world/schema';
 import type { WeaponId } from '../../src/world/weapons';
-
-function apply(p: Progress, step: Step): Progress {
-  if ('buy' in step) {
-    const r = buy(world, p, step.buy);
-    if (!r.ok) throw new Error(`cannot buy ${step.buy}: ${r.reason} with ${p.points} points`);
-    return settle(world, r.progress).progress;
-  }
-  let q = p;
-  step.input.octets.forEach((o, i) => (q = typeOctet(world, q, step.input.slot, i, o === null ? '' : String(o))));
-  return settle(world, q).progress;
-}
-
-const replay = (steps: Step[]) => steps.reduce(apply, settle(world, initialProgress(world)).progress);
+import { replay } from './replay';
 
 describe('the MVP map', () => {
   it('is a valid world', () => {
@@ -24,7 +12,7 @@ describe('the MVP map', () => {
   });
 
   it('can be played through with opening bonuses alone', () => {
-    expect(replay(world.solution).opened).toContain(world.goal);
+    expect(replay().opened).toContain(world.goal);
   });
 
   it('opens no area puzzle by itself', () => {
@@ -42,7 +30,7 @@ describe('the MVP map', () => {
   });
 
   it.each(world.misconceptions.map((m) => [m.area, m] as const))('a wrong answer in %s does not reach its target', (_, m) => {
-    let p = replay(world.solution);
+    let p = replay();
     for (const v of m.inputs) v.octets.forEach((o, i) => (p = typeOctet(world, p, v.slot, i, o === null ? '' : String(o))));
     const target = world.areas.find((a) => a.id === m.area)!.target;
     expect(settle(world, p).reach.get(target)?.ok).toBe(false);

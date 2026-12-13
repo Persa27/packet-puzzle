@@ -1,14 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { packetRun, packetAt, runDuration, LEG_MS, HOLD_MS } from '../../src/game/packet';
-import { applyAttempt } from '../../src/levels/apply';
+import { applyInputs } from '../../src/levels/apply';
 import { evaluateGoals } from '../../src/levels/goals';
-import { ch1_01 } from '../../src/levels/samples/ch1-01';
-import { ch2_01 } from '../../src/levels/samples/ch2-01';
-import type { Attempt, Level } from '../../src/levels/schema';
+import { ch1_01, ch2_01, type TestScene } from '../helpers/scenes';
+import type { InputValue } from '../../src/levels/schema';
 
-function run(level: Level, attempt: Attempt) {
-  const net = applyAttempt(level, attempt);
-  return packetRun(net, evaluateGoals(net, level.goals)[0]!.result);
+function run(scene: TestScene, values: InputValue[]) {
+  const net = applyInputs(scene.network, scene.inputs, values);
+  return packetRun(net, evaluateGoals(net, scene.goals)[0]!.result);
 }
 const slot = (device: string, field: 'ip' | 'mask' | 'gateway') => ({ device, iface: 'eth0', field });
 
@@ -22,7 +21,7 @@ describe('packetRun', () => {
   });
 
   it('stops at pc1 when pc2 has no address', () => {
-    const r = run(ch1_01, { inputs: [], tools: [] });
+    const r = run(ch1_01, []);
     expect(r.steps.map((s) => s.device)).toEqual(['pc1']);
     expect(r.arrivedAt).toBeNull();
     expect(r.failure).toMatchObject({ at: 'pc1', reason: 'DEST_NO_IP' });
@@ -35,7 +34,7 @@ describe('packetRun', () => {
   });
 
   it('stops at pc1 when the gateway is pc1 itself', () => {
-    const r = run(ch2_01, { inputs: [{ slot: slot('pc1', 'gateway'), octets: [192, 168, 1, 10] }], tools: [] });
+    const r = run(ch2_01, [{ slot: slot('pc1', 'gateway'), octets: [192, 168, 1, 10] }]);
     expect(r.steps.map((s) => s.device)).toEqual(['pc1']);
     expect(r.failure).toMatchObject({ reason: 'GATEWAY_IS_SELF', slot: slot('pc1', 'gateway') });
   });

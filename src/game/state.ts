@@ -1,14 +1,9 @@
 import { sameSlot } from '../levels/apply';
-import type { Attempt, Input, InputValue, Level, Octet } from '../levels/schema';
+import type { Input, InputValue, Octet } from '../levels/schema';
 import type { SlotRef } from '../sim/types';
 
 /** inputKey(slot) → the text in each of the 4 octet boxes. Fixed boxes hold their value. */
 export type Entries = Record<string, string[]>;
-
-export interface PlayState {
-  entries: Entries;
-  selectedDevice: string | null;
-}
 
 export const inputKey = (slot: SlotRef): string => `${slot.device}:${slot.iface}:${slot.field}`;
 
@@ -26,11 +21,6 @@ export function initialEntries(inputs: Input[]): Entries {
   const entries: Entries = {};
   for (const input of inputs) entries[inputKey(input.slot)] = input.initial.map((o) => (o === null ? '' : String(o)));
   return entries;
-}
-
-export function initialState(level: Level): PlayState {
-  const first = level.network.devices.find((d) => level.inputs.some((i) => i.slot.device === d.id));
-  return { entries: initialEntries(level.inputs), selectedDevice: first?.id ?? null };
 }
 
 export const findInput = (inputs: Input[], slot: SlotRef): Input | undefined => inputs.find((i) => sameSlot(i.slot, slot));
@@ -65,14 +55,6 @@ export function pasteOctets<S extends { entries: Entries }>(inputs: Input[], s: 
   return withTexts(s, slot, next);
 }
 
-export function selectDevice(s: PlayState, device: string): PlayState {
-  return { ...s, selectedDevice: device };
-}
-
 export function toInputValues(inputs: Input[], entries: Entries): InputValue[] {
   return inputs.map((input) => ({ slot: input.slot, octets: (entries[inputKey(input.slot)] ?? []).map(parseOctet) }));
-}
-
-export function toAttempt(level: Level, s: PlayState): Attempt {
-  return { inputs: toInputValues(level.inputs, s.entries), tools: [] };
 }

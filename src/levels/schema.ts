@@ -53,15 +53,6 @@ export const FlowSchema: z.ZodType<Flow> = z.object({
   port: z.number().optional(),
 });
 
-export const ToolCardSchema = z
-  .object({
-    id: z.string(),
-    tool: z.enum(['pingScan', 'fakeDhcp']),
-    cost: z.number().int().nonnegative(),
-    pool: z.object({ poolStart: z.string(), poolEnd: z.string(), mask: z.string() }).optional(),
-  })
-  .refine((t) => t.tool !== 'fakeDhcp' || t.pool !== undefined, { message: 'fakeDhcp requires pool' });
-
 /** One octet: an integer 0-255, or null while blank. */
 export const OctetSchema = z.number().int().min(0).max(255).nullable();
 const OctetsSchema = z.tuple([OctetSchema, OctetSchema, OctetSchema, OctetSchema]);
@@ -76,40 +67,12 @@ export const InputSchema = z
   .refine((i) => i.initial.every((o, idx) => i.editable.includes(idx) || o !== null), { message: 'fixed octets must be filled' });
 
 export const InputValueSchema = z.object({ slot: SlotRefSchema, octets: z.array(OctetSchema).length(4) });
-/** `tool` is a ToolCard id, `by` is the device that uses it. */
-export const ToolUseSchema = z.object({ tool: z.string(), by: z.string() });
-export const AttemptSchema = z.object({ inputs: z.array(InputValueSchema), tools: z.array(ToolUseSchema) });
 export const GoalSchema = z.object({ flow: FlowSchema, expect: z.enum(['reach', 'block']), via: z.string().optional() });
 /** i18n keys for the three hint tiers. */
 export const HintSchema = z.object({ where: z.string(), concept: z.string(), action: z.string() });
 
-export const LevelSchema = z.object({
-  id: z.string(),
-  chapter: z.number().int().nonnegative(),
-  mode: z.enum(['attack', 'defense']),
-  /** i18n key */
-  title: z.string(),
-  network: NetworkSchema,
-  layout: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),
-  /** Every slot not listed here is fixed. */
-  inputs: z.array(InputSchema),
-  tools: z.array(ToolCardSchema),
-  energy: z.number().int().nonnegative().optional(),
-  goals: z.array(GoalSchema).min(1),
-  hints: z.array(HintSchema),
-  par: z.number().int().nonnegative(),
-  solution: AttemptSchema,
-  misconceptions: z.array(AttemptSchema),
-  introducesTerms: z.array(z.string()),
-});
-
-export type ToolCard = z.infer<typeof ToolCardSchema>;
-export type ToolKind = ToolCard['tool'];
 export type Octet = z.infer<typeof OctetSchema>;
 export type Input = z.infer<typeof InputSchema>;
 export type InputValue = z.infer<typeof InputValueSchema>;
-export type ToolUse = z.infer<typeof ToolUseSchema>;
-export type Attempt = z.infer<typeof AttemptSchema>;
 export type Goal = z.infer<typeof GoalSchema>;
 export type Hint = z.infer<typeof HintSchema>;
-export type Level = z.infer<typeof LevelSchema>;

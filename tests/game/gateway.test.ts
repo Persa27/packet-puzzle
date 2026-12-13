@@ -1,14 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { gatewayLinks } from '../../src/game/gateway';
-import { initialState, setOctet } from '../../src/game/state';
-import { ch2_01 } from '../../src/levels/samples/ch2-01';
-import { ch1_01 } from '../../src/levels/samples/ch1-01';
-import type { Level } from '../../src/levels/schema';
+import { initialEntries, setOctet } from '../../src/game/state';
+import type { Scene } from '../../src/game/scene';
+import { ch1_01, ch2_01 } from '../helpers/scenes';
 
 const gw = { device: 'pc1', iface: 'eth0', field: 'gateway' } as const;
 
-function typed(level: Level, octets: string[]) {
-  let s = initialState(level);
+function typed(level: Scene, octets: string[]) {
+  let s = { entries: initialEntries(level.inputs) };
   octets.forEach((o, i) => (s = setOctet(level.inputs, s, gw, i, o)));
   return s.entries;
 }
@@ -16,8 +15,8 @@ const half = (a: string, b: string) => typed(ch2_01, ['192', '168', a, b]);
 
 describe('gatewayLinks', () => {
   it('is empty while the gateway is not filled in, and for levels without a gateway input', () => {
-    expect(gatewayLinks(ch2_01, initialState(ch2_01).entries)).toEqual([]);
-    expect(gatewayLinks(ch1_01, initialState(ch1_01).entries)).toEqual([]);
+    expect(gatewayLinks(ch2_01, initialEntries(ch2_01.inputs))).toEqual([]);
+    expect(gatewayLinks(ch1_01, initialEntries(ch1_01.inputs))).toEqual([]);
   });
   it('points at the router inside window', () => {
     expect(gatewayLinks(ch2_01, half('1', '1'))).toEqual([{ from: 'pc1', to: 'r1', state: 'ok' }]);
@@ -32,11 +31,11 @@ describe('gatewayLinks', () => {
     expect(gatewayLinks(ch2_01, half('1', '50'))).toEqual([{ from: 'pc1', to: null, state: 'nobody' }]);
   });
   it('reaches the router outside window, which is outside the network', () => {
-    const open: Level = { ...ch2_01, inputs: [{ slot: gw, initial: [null, null, null, null], editable: [0, 1, 2, 3] }] };
+    const open: Scene = { ...ch2_01, inputs: [{ slot: gw, initial: [null, null, null, null], editable: [0, 1, 2, 3] }] };
     expect(gatewayLinks(open, typed(open, ['203', '0', '113', '2']))).toEqual([{ from: 'pc1', to: 'r1', state: 'outside' }]);
   });
   it('names a host that is not a router', () => {
-    const withPc2: Level = {
+    const withPc2: Scene = {
       ...ch2_01,
       network: {
         ...ch2_01.network,

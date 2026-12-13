@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { t, ja, deviceName } from '../src/i18n';
 import { FAILURE_CODES, PROTOCOLS } from '../src/sim/types';
-import { levels } from '../src/levels';
 
 describe('t', () => {
   it('returns the Japanese text for a key', () => {
@@ -21,15 +20,6 @@ describe('catalog coverage', () => {
   });
   it('has every slot field', () => {
     for (const f of ['ip', 'mask', 'gateway', 'dns', 'dhcp']) expect(ja[`field.${f}`], f).toBeDefined();
-  });
-  it('has a clear explanation for every level', () => {
-    for (const l of levels) expect(ja[`why.${l.id}`], l.id).toBeDefined();
-  });
-  it('has every level title and hint key', () => {
-    for (const l of levels) {
-      expect(ja[l.title], l.title).toBeDefined();
-      for (const h of l.hints) for (const k of [h.where, h.concept, h.action]) expect(ja[k], k).toBeDefined();
-    }
   });
 });
 
