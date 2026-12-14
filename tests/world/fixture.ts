@@ -57,10 +57,10 @@ export function fixtureWorld(): World {
       { slot: { device: 'pc2', iface: 'eth0', field: 'ip' }, initial: [192, 168, null, null], editable: [2, 3] },
     ],
     gimmicks: [{ when: 'admin', effect: { kind: 'powerOn', devices: ['far'] } }],
+    rewards: [{ weapon: 'gateway', after: ['pc2'] }],
     goal: 'far',
     solution: [
       { input: { slot: { device: 'pc2', iface: 'eth0', field: 'ip' }, octets: [192, 168, 1, 20] } },
-      { buy: 'gateway' },
       { input: { slot: { device: 'home', iface: 'eth0', field: 'gateway' }, octets: [192, 168, 1, 1] } },
     ],
     misconceptions: [{ area: 'home', inputs: [{ slot: { device: 'pc2', iface: 'eth0', field: 'ip' }, octets: [192, 168, 2, 20] }] }],

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { gatewayLinks } from '../game/gateway';
 import { packetRun } from '../game/packet';
 import { deviceSlots } from '../game/slots';
 import { deviceName, t } from '../i18n';
 import type { SlotRef } from '../sim/types';
-import { reachability, incomePerSecond, type Reach } from '../world/reach';
-import { addIncome, buy, initialProgress, pasteInto, settle, typeOctet, type GameEvent } from '../world/progress';
+import { reachability } from '../world/reach';
+import { initialProgress, pasteInto, settle, typeOctet, type GameEvent } from '../world/progress';
 import { clearProgress, loadProgress, saveProgress } from '../world/save';
 import { areaOf, simNetwork, visibleDevices, visibleScene } from '../world/scene';
 import type { Progress, World } from '../world/schema';
@@ -15,7 +15,6 @@ import { Dialog } from './Dialog';
 import { Hints } from './Hints';
 import { RouteInfo } from './RouteInfo';
 import { SettingsPanel } from './SettingsPanel';
-import { Shop } from './Shop';
 
 interface Props {
   world: World;
@@ -45,7 +44,13 @@ function nextFocus(events: GameEvent[], current: string | null): string | null {
   return last?.kind === 'revealed' ? last.area : current;
 }
 
-/** The one growing map: typing opens routes, routes earn packets, packets buy weapons. */
+/** The first weapon among the events that has not been introduced yet. */
+function freshWeapon(events: GameEvent[], p: Progress): WeaponId | null {
+  const e = events.find((x) => x.kind === 'weapon' && !p.introsSeen.includes(x.weapon));
+  return e?.kind === 'weapon' ? e.weapon : null;
+}
+
+/** The one growing map: typing opens routes, connected areas hand over weapons that reach further. */
 export function MapScreen({ world }: Props) {
   const [state, setState] = useState<State>(() => start(world, loadProgress(world)));
   const { progress } = state;
@@ -62,7 +67,7 @@ export function MapScreen({ world }: Props) {
     return () => clearTimeout(id);
   }, [state.events]);
 
-  // Recomputed only when something that changes routes changes, not on every income tick.
+  // Recomputed only when something that changes routes changes.
   const { entries, weapons, revealed, powered, origins } = progress;
   const routeKey = { entries, weapons, revealed, powered, origins };
   const reach = useMemo(
@@ -81,39 +86,21 @@ export function MapScreen({ world }: Props) {
     [world, weapons, revealed],
   );
 
-  // Income: once a second while the map is open.
-  const reachRef = useRef<Map<string, Reach>>(reach);
-  useEffect(() => {
-    reachRef.current = reach;
-  }, [reach]);
-  useEffect(() => {
-    const id = setInterval(() => setState((s) => ({ ...s, progress: addIncome(s.progress, reachRef.current, 1) })), 1000);
-    return () => clearInterval(id);
-  }, []);
-
   const update = (f: (p: Progress) => Progress) =>
     setState((s) => {
       const next = f(s.progress);
       if (next === s.progress) return s;
       const r = settle(world, next);
-      return { ...s, progress: r.progress, events: [...s.events, ...r.events].slice(-MAX_TOASTS), focus: nextFocus(r.events, s.focus) };
+      return {
+        ...s,
+        progress: r.progress,
+        events: [...s.events, ...r.events].slice(-MAX_TOASTS),
+        intro: s.intro ?? freshWeapon(r.events, r.progress),
+        focus: nextFocus(r.events, s.focus),
+      };
     });
   const onOctet = (ref: SlotRef, index: number, text: string) => update((p) => typeOctet(world, p, ref, index, text));
   const onPaste = (ref: SlotRef, index: number, text: string) => update((p) => pasteInto(world, p, ref, index, text));
-  const onBuy = (weapon: WeaponId) =>
-    setState((s) => {
-      const r = buy(world, s.progress, weapon);
-      if (!r.ok) return s;
-      const settled = settle(world, r.progress);
-      const fresh = !settled.progress.introsSeen.includes(weapon);
-      return {
-        ...s,
-        progress: settled.progress,
-        events: [...s.events, ...settled.events].slice(-MAX_TOASTS),
-        intro: fresh ? weapon : s.intro,
-        focus: nextFocus(settled.events, s.focus),
-      };
-    });
   const closeIntro = () =>
     setState((s) => (s.intro ? { ...s, intro: null, progress: { ...s.progress, introsSeen: [...s.progress.introsSeen, s.intro] } } : s));
   const closeEnding = () => setState((s) => ({ ...s, progress: { ...s.progress, endingSeen: true } }));
@@ -177,7 +164,8 @@ export function MapScreen({ world }: Props) {
   const openHint = () => hintArea && setHintSteps((h) => ({ ...h, [hintArea.id]: Math.min(3, (h[hintArea.id] ?? 0) + 1) }));
 
   const toast = (e: GameEvent) => {
-    if (e.kind === 'opened') return t('ui.toastOpened', { name: name(e.device), points: e.points });
+    if (e.kind === 'opened') return t('ui.toastOpened', { name: name(e.device) });
+    if (e.kind === 'weapon') return t('ui.toastWeapon', { weapon: t(`weapon.${e.weapon}`) });
     if (e.kind === 'revealed') return t('ui.toastRevealed', { area: t(world.areas.find((a) => a.id === e.area)?.name ?? e.area) });
     const g = world.gimmicks.find((x) => x.when === e.device);
     return g?.effect.kind === 'powerOn' ? g.effect.devices.map((d) => t('ui.toastPowered', { name: name(d) })).join(' / ') : name(e.device);
@@ -188,20 +176,9 @@ export function MapScreen({ world }: Props) {
     <div className={`level map${panelOpen ? ' panel-open' : ''}`}>
       <header className="level-head">
         <h1>{t('ui.title')}</h1>
-        <p className="map-points">
-          <span data-testid="points">{t('ui.points', { n: Math.floor(progress.points) })}</span>
-          <span className="map-income">{t('ui.income', { n: incomePerSecond(reach).toFixed(1) })}</span>
+        <p className="map-progress" data-testid="progress">
+          {t('ui.areasDone', { n: world.areas.filter((a) => progress.opened.includes(a.target)).length, total: world.areas.length })}
         </p>
-        <button
-          type="button"
-          className="shop-button"
-          onClick={() => {
-            setPanelOpen(true);
-            document.getElementById('shop')?.scrollIntoView?.({ block: 'nearest' });
-          }}
-        >
-          {t('ui.shop')}
-        </button>
         <button
           type="button"
           className="hint-button"
@@ -248,7 +225,6 @@ export function MapScreen({ world }: Props) {
           onClose={() => setPanelOpen(false)}
         />
         <RouteInfo device={selected} reach={selectedReach} />
-        <Shop progress={progress} onBuy={onBuy} />
         <Hints hint={hintArea?.hint} opened={steps} onOpen={openHint} />
       </aside>
       <ul className="toasts" role="status">

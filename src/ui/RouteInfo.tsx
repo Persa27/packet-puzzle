@@ -15,7 +15,7 @@ export function RouteInfo({ device, reach }: Props) {
   else if (!reach) text = t('ui.routeNone');
   else if (reach.ok) {
     ok = true;
-    text = t('ui.routeOpen', { points: reach.points });
+    text = t('ui.routeOpen');
   } else {
     const reason = reach.result.failure?.reason;
     text = reason ? t(`failure.${reason}`) : t('ui.routeNone');

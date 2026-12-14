@@ -127,15 +127,17 @@ export const world: World = {
     { slot: slot('admin', 'ip'), initial: [10, 0, 0, null], editable: [3] },
   ],
   gimmicks: [{ when: 'admin', effect: { kind: 'powerOn', devices: ['r2'] } }],
+  rewards: [
+    { weapon: 'gateway', after: ['pc2', 'printer'] },
+    { weapon: 'dns', after: ['internet'] },
+  ],
   goal: 'oz',
   solution: [
     { input: { slot: slot('pc2', 'ip'), octets: [192, 168, 1, 20] } },
     { input: { slot: slot('printer', 'ip'), octets: [192, 168, 1, 30] } },
-    { buy: 'gateway' },
     { input: { slot: slot('home', 'gateway'), octets: [192, 168, 1, 1] } },
     { input: { slot: slot('pc3', 'gateway'), octets: [192, 168, 2, 1] } },
     { input: { slot: slot('admin', 'ip'), octets: [10, 0, 0, 10] } },
-    { buy: 'dns' },
     { input: { slot: slot('home', 'dns'), octets: [198, 51, 100, 53] } },
   ],
   misconceptions: [

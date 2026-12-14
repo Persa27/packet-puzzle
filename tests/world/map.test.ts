@@ -11,8 +11,17 @@ describe('the MVP map', () => {
     expect(WorldSchema.safeParse(world).success).toBe(true);
   });
 
-  it('can be played through with opening bonuses alone', () => {
-    expect(replay().opened).toContain(world.goal);
+  it('can be played through, the weapons arriving on their own', () => {
+    const p = replay();
+    expect(p.opened).toContain(world.goal);
+    expect(p.weapons).toEqual(['gateway', 'dns']);
+  });
+
+  it('hands over the gateway for the home LAN and DNS at the internet', () => {
+    expect(world.rewards).toEqual([
+      { weapon: 'gateway', after: ['pc2', 'printer'] },
+      { weapon: 'dns', after: ['internet'] },
+    ]);
   });
 
   it('opens no area puzzle by itself', () => {
@@ -21,9 +30,9 @@ describe('the MVP map', () => {
   });
 
   it.each(['gateway', 'dns'] as WeaponId[])('keeps the areas that need %s shut without it', (weapon) => {
-    const at = world.solution.findIndex((s) => 'buy' in s && s.buy === weapon);
-    const steps = world.solution.filter((s, i) => !('buy' in s) || i < at);
-    const p = replay(steps);
+    const withheld = { ...world, rewards: world.rewards.filter((r) => r.weapon !== weapon) };
+    const p = replay(world.solution, withheld);
+    expect(p.weapons).not.toContain(weapon);
     for (const a of world.areas.filter((x) => x.requires === weapon)) {
       for (const d of a.devices) expect(p.opened, `${a.id}/${d}`).not.toContain(d);
     }

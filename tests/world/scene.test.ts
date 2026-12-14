@@ -10,7 +10,6 @@ const gwKey = 'home:eth0:gateway';
 function progress(extra: Partial<Progress> = {}): Progress {
   return {
     version: 1,
-    points: 0,
     weapons: [],
     entries: { [gwKey]: ['192', '168', '1', '1'], 'pc2:eth0:ip': ['192', '168', '', ''] },
     opened: [],

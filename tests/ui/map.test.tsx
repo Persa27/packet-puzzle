@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../../src/ui/App';
 import { t } from '../../src/i18n';
@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-const points = () => screen.getByTestId('points').textContent;
+const progressText = () => screen.getByTestId('progress').textContent;
 
 async function play() {
   const u = user();
@@ -41,45 +41,38 @@ describe('the map screen', () => {
   it('starts at home and opens PC2 once its address is typed', async () => {
     const u = await play();
     expect(screen.getAllByText('家の LAN').length).toBeGreaterThan(0);
-    expect(points()).toBe('1 パケット');
+    expect(progressText()).toBe(`つながったエリア 0/${world.areas.length}`);
     await openHome(u);
-    expect(screen.getByRole('status').textContent).toContain('PC2 に開通！ +1');
-    expect(points()).toBe('2 パケット');
+    expect(screen.getByRole('status').textContent).toContain('PC2 に開通！');
+    expect(progressText()).toBe(`つながったエリア 1/${world.areas.length}`);
   });
 
-  it('earns income while open', async () => {
-    const u = await play();
-    await openHome(u);
-    await act(async () => {
-      vi.advanceTimersByTime(5000);
-    });
-    expect(points()).toBe('3 パケット');
+  it('has no points and no shop', async () => {
+    await play();
+    expect(screen.queryByText(/パケット$/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'ショップ' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'ショップ' })).toBeNull();
   });
 
-  it('sells weapons in order and introduces them', async () => {
+  it('hands over the gateway once the home LAN is connected, and introduces it', async () => {
     const u = await play();
-    const shop = screen.getByRole('region', { name: 'ショップ' });
-    expect((within(shop).getAllByRole('button', { name: '買う' })[1] as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryAllByLabelText('ホーム PC の デフォルトゲートウェイ 第3オクテット')).toHaveLength(0);
     await openHome(u);
+    expect(screen.queryByRole('dialog')).toBeNull();
     await typeInto(u, 'プリンター の IP アドレス 第3オクテット', '1');
-    expect(points()).toBe('3 パケット');
-    await u.click(within(shop).getAllByRole('button', { name: '買う' })[0]!);
+    expect(screen.getByRole('status').textContent).toContain('デフォルトゲートウェイ を手に入れた！');
     expect(screen.getByRole('dialog', { name: 'ピコ' }).textContent).toContain('外へ出るときの出口');
     await u.click(screen.getByRole('button', { name: 'わかった' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getAllByLabelText('ホーム PC の デフォルトゲートウェイ 第3オクテット').length).toBeGreaterThan(0);
-    expect((within(shop).getByRole('button', { name: '持っている' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('keeps progress after a reload', async () => {
-    saveProgress({ ...settle(world, initialProgress(world)).progress, points: 9, weapons: ['gateway'] });
+    saveProgress({ ...settle(world, initialProgress(world)).progress, weapons: ['gateway'], introsSeen: ['gateway'] });
     await play();
-    expect(points()).toBe('9 パケット');
-    expect(within(screen.getByRole('region', { name: 'ショップ' })).getByRole('button', { name: '持っている' })).toBeDefined();
+    expect(screen.getAllByLabelText('ホーム PC の デフォルトゲートウェイ 第3オクテット').length).toBeGreaterThan(0);
     cleanup();
     await play();
-    expect(points()).toBe('9 パケット');
     expect(JSON.parse(localStorage.getItem(SAVE_KEY)!).weapons).toEqual(['gateway']);
   });
 

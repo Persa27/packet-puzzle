@@ -12,8 +12,13 @@ beforeEach(() => {
 });
 
 describe('save', () => {
-  it('round-trips points, weapons and entries', () => {
-    const p = { ...initialProgress(world), points: 7, weapons: ['gateway' as const] };
+  it('reads an older save that still has points, keeping its weapons and entries', () => {
+    const p = { ...initialProgress(world), weapons: ['gateway' as const] };
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...p, points: 7 }));
+    expect(loadProgress(world)).toEqual(p);
+  });
+  it('round-trips weapons and entries', () => {
+    const p = { ...initialProgress(world), weapons: ['gateway' as const] };
     p.entries = { ...p.entries, 'pc2:eth0:ip': ['192', '168', '1', '20'] };
     saveProgress(p);
     expect(loadProgress(world)).toEqual(p);

@@ -1,6 +1,5 @@
 import { evaluateGoals } from '../levels/goals';
 import type { Device, SimResult } from '../sim/types';
-import { INCOME_DIVISOR } from './balance';
 import { isOnline, simNetwork, visibleDevices } from './scene';
 import type { Progress, World } from './schema';
 
@@ -9,23 +8,6 @@ export interface Reach {
   origin: string;
   ok: boolean;
   result: SimResult;
-  points: number;
-}
-
-/**
- * The k-th device after the origin on the way there is worth k ("networks crossed before it + 1"):
- * n devices give n(n+1)/2. Switches never appear in the trace, so they are not counted.
- */
-export function routePoints(result: SimResult): number {
-  if (!result.ok) return 0;
-  const devices: string[] = [];
-  for (const hop of result.trace) {
-    if (hop.direction !== 'request') break;
-    if (devices.at(-1) !== hop.device) devices.push(hop.device);
-    if (hop.event === 'deliver') break;
-  }
-  const n = Math.max(0, devices.length - 1);
-  return (n * (n + 1)) / 2;
 }
 
 /** For every visible, powered device that is not a switch or an origin: can a packet get there, and from where. */
@@ -45,8 +27,8 @@ export function reachability(world: World, p: Progress): Map<string, Reach> {
       const deliveredTo = g.result.trace.find((h) => h.direction === 'request' && h.event === 'deliver')?.device;
       const ok = g.met && deliveredTo === d.id;
       const result = g.met && deliveredTo && deliveredTo !== d.id ? deliveredElsewhere(g.result, d, deliveredTo) : g.result;
-      const r: Reach = { device: d.id, origin, ok, result, points: ok ? routePoints(g.result) : 0 };
-      if (!best || (r.ok && (!best.ok || r.points > best.points))) best = r;
+      const r: Reach = { device: d.id, origin, ok, result };
+      if (!best || (r.ok && !best.ok)) best = r;
     }
     if (best) out.set(d.id, best);
   }
@@ -71,10 +53,4 @@ function deliveredElsewhere(result: SimResult, target: Device, at: string): SimR
       ...(iface ? { slot: { device: target.id, iface: iface.id, field: 'ip' as const } } : {}),
     },
   };
-}
-
-export function incomePerSecond(reach: Map<string, Reach>): number {
-  let sum = 0;
-  for (const r of reach.values()) if (r.ok) sum += r.points;
-  return sum / INCOME_DIVISOR;
 }

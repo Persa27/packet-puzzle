@@ -25,7 +25,10 @@ export const GimmickSchema = z.object({
   ]),
 });
 
-export const StepSchema = z.union([z.object({ buy: WeaponSchema }), z.object({ input: InputValueSchema })]);
+/** A weapon handed over once every listed device has been reached. */
+export const RewardSchema = z.object({ weapon: WeaponSchema, after: z.array(z.string()).min(1) });
+
+export const StepSchema = z.object({ input: InputValueSchema });
 
 export const WorldSchema = z
   .object({
@@ -36,6 +39,7 @@ export const WorldSchema = z
     offline: z.array(z.string()),
     inputs: z.array(InputSchema),
     gimmicks: z.array(GimmickSchema),
+    rewards: z.array(RewardSchema),
     goal: z.string(),
     /** the intended way through, replayed by the map tests */
     solution: z.array(StepSchema),
@@ -59,14 +63,14 @@ export const WorldSchema = z
     }
     w.offline.forEach((d) => known(d, 'offline device'));
     w.gimmicks.forEach((g) => known(g.when, 'gimmick device'));
+    w.rewards.forEach((r) => r.after.forEach((d) => known(d, 'reward device')));
   });
 
 export const ProgressSchema = z.object({
   version: z.literal(1),
-  points: z.number().nonnegative(),
   weapons: z.array(WeaponSchema),
   entries: z.record(z.string(), z.array(z.string()).length(4)),
-  /** devices reached at least once (their bonus is paid) */
+  /** devices reached at least once */
   opened: z.array(z.string()),
   revealed: z.array(z.string()),
   /** gimmicks that have fired, by their `when` device */
@@ -79,6 +83,7 @@ export const ProgressSchema = z.object({
 
 export type Area = z.infer<typeof AreaSchema>;
 export type Gimmick = z.infer<typeof GimmickSchema>;
+export type Reward = z.infer<typeof RewardSchema>;
 export type Step = z.infer<typeof StepSchema>;
 export type World = z.infer<typeof WorldSchema>;
 export type Progress = z.infer<typeof ProgressSchema>;
