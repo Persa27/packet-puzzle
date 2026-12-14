@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { App } from '../../src/ui/App';
+import { world } from '../../src/world/map';
+import { settle, typeOctet } from '../../src/world/progress';
+import { saveProgress } from '../../src/world/save';
+import { replay } from '../world/replay';
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+async function play() {
+  const u = user();
+  render(<App />);
+  await u.click(screen.getByRole('button', { name: 'あそぶ' }));
+  return u;
+}
+async function openNotebook(u: ReturnType<typeof user>) {
+  await u.click(screen.getByRole('button', { name: 'ふりかえり' }));
+  return screen.getByRole('dialog', { name: 'ふりかえり' });
+}
+const tab = (book: HTMLElement, name: string) => within(book).getByRole('tab', { name }) as HTMLButtonElement;
+
+describe('the review notebook', () => {
+  it('opens on the IP address page, with why it is needed and what to write', async () => {
+    const u = await play();
+    const book = await openNotebook(u);
+    expect(tab(book, 'IP アドレス').getAttribute('aria-selected')).toBe('true');
+    const page = within(book).getByRole('tabpanel');
+    expect(page.textContent).toContain('なぜ必要？');
+    expect(page.textContent).toContain('何を書く？');
+    expect(page.textContent).toContain('住所');
+  });
+
+  it('keeps the pages for weapons not yet met hidden', async () => {
+    const u = await play();
+    const book = await openNotebook(u);
+    expect(tab(book, 'サブネットマスク').disabled).toBe(false);
+    const hidden = within(book).getAllByRole('tab', { name: 'まだ出会っていない' }) as HTMLButtonElement[];
+    expect(hidden).toHaveLength(2);
+    expect(hidden.every((b) => b.disabled)).toBe(true);
+    expect(book.textContent).not.toContain('ゲートウェイ');
+  });
+
+  it('shows the values that worked on this map', async () => {
+    saveProgress({ ...replay(), introsSeen: ['gateway', 'dns'], endingSeen: true });
+    const u = await play();
+    const book = await openNotebook(u);
+    expect(within(book).getByRole('tabpanel').textContent).toContain('PC2 → 192.168.1.20');
+    await u.click(tab(book, 'デフォルトゲートウェイ'));
+    const gw = within(book).getByRole('tabpanel').textContent;
+    expect(gw).toContain('ホーム PC → 192.168.1.1（ルーター1）');
+    expect(gw).toContain('PC3 → 192.168.2.1（ルーター1）');
+    await u.click(tab(book, 'DNS'));
+    expect(within(book).getByRole('tabpanel').textContent).toContain('ホーム PC → 198.51.100.53（DNS サーバー）');
+  });
+
+  it('leaves out a value that does not work yet', async () => {
+    const gw = { device: 'home', iface: 'eth0', field: 'gateway' } as const;
+    // The home PC's own address as its gateway: filled in, but pointing at itself.
+    const p = typeOctet(world, typeOctet(world, replay(world.solution.slice(0, 2)), gw, 2, '1'), gw, 3, '10');
+    saveProgress({ ...settle(world, p).progress, introsSeen: ['gateway'] });
+    const u = await play();
+    const book = await openNotebook(u);
+    await u.click(tab(book, 'デフォルトゲートウェイ'));
+    expect(within(book).getByRole('tabpanel').textContent).not.toContain('→');
+  });
+
+  it('closes', async () => {
+    const u = await play();
+    const book = await openNotebook(u);
+    await u.click(within(book).getByRole('button', { name: '閉じる' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

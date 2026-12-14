@@ -199,13 +199,14 @@ export function layoutBoard(input: LayoutInput): BoardLayout {
     for (const r of shapeRects(choice)) rects.push({ kind: 'gateway', id: `gw:${g.from}`, rect: r });
   }
 
-  // Bubbles: landscape boards alternate above and below; portrait boards prefer the sides.
+  // Bubbles: landscape boards alternate above and below; portrait boards prefer the right, and the left
+  // last, as a phone's view starts at the area's centre and the left edge is the first to be cut off.
   const sides = new Map<string, Side>();
   input.bubbles.forEach((b, i) => {
     const d = at.get(b.id);
     if (!d) return;
     const order: Side[] = input.portrait
-      ? ['right', 'left', 'bottom', 'top']
+      ? ['right', 'bottom', 'top', 'left']
       : i % 2 === 0
         ? ['top', 'bottom', 'right', 'left']
         : ['bottom', 'top', 'right', 'left'];

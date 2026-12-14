@@ -4,6 +4,7 @@ import { packetRun } from '../game/packet';
 import { deviceSlots } from '../game/slots';
 import { deviceName, t } from '../i18n';
 import type { SlotRef } from '../sim/types';
+import { workingExamples } from '../world/notes';
 import { reachability } from '../world/reach';
 import { initialProgress, pasteInto, settle, typeOctet, type GameEvent } from '../world/progress';
 import { clearProgress, loadProgress, saveProgress } from '../world/save';
@@ -13,6 +14,7 @@ import type { WeaponId } from '../world/weapons';
 import { Board, linkKey } from './Board';
 import { Dialog } from './Dialog';
 import { Hints } from './Hints';
+import { Notebook } from './Notebook';
 import { RouteInfo } from './RouteInfo';
 import { SettingsPanel } from './SettingsPanel';
 
@@ -57,6 +59,7 @@ export function MapScreen({ world }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [hintSteps, setHintSteps] = useState<Record<string, number>>({});
+  const [notebookOpen, setNotebookOpen] = useState(false);
   const phone = usePhone();
 
   useEffect(() => saveProgress(progress), [progress]);
@@ -186,6 +189,9 @@ export function MapScreen({ world }: Props) {
         >
           {t('ui.hint')}
         </button>
+        <button type="button" className="notebook-button" onClick={() => setNotebookOpen(true)}>
+          {t('ui.notebook')}
+        </button>
         <button type="button" className="restart-button" onClick={restart}>
           {t('ui.restart')}
         </button>
@@ -230,6 +236,9 @@ export function MapScreen({ world }: Props) {
         ))}
       </ul>
       {state.intro && <Dialog title={t(`weapon.${state.intro}`)} body={t(`intro.${state.intro}`)} onClose={closeIntro} />}
+      {notebookOpen && (
+        <Notebook world={world} progress={progress} examples={workingExamples(world, progress)} onClose={() => setNotebookOpen(false)} />
+      )}
       {showEnding && <Dialog title={t('ending.title')} body={t('ending.body')} onClose={closeEnding} />}
     </div>
   );

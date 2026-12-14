@@ -88,3 +88,12 @@ describe('nor on the way', () => {
     expect(collisions(p, transpose)).toEqual([]);
   });
 });
+
+describe('on a phone', () => {
+  it('does not put the first bubble to type in on the left, where the view cuts it off', () => {
+    const p = settle(world, initialProgress(world)).progress;
+    const scene = visibleScene(world, p);
+    const plan = planBoard({ scene, entries: p.entries, transpose: true, gateways: [], areas: [], fog: [] });
+    expect(plan.sides.get('home')).not.toBe('left');
+  });
+});
