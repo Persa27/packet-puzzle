@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { gatewayLinks } from '../game/gateway';
 import { packetRun } from '../game/packet';
 import { deviceSlots } from '../game/slots';
 import { deviceName, t } from '../i18n';
 import type { SlotRef } from '../sim/types';
 import { workingExamples } from '../world/notes';
+import { appendLog, clearLog, emptyLog, loadLog, saveLog, summarize, type LogEntry } from '../world/playLog';
 import { reachability } from '../world/reach';
 import { initialProgress, pasteInto, settle, typeOctet, type GameEvent } from '../world/progress';
 import { clearProgress, loadProgress, saveProgress } from '../world/save';
@@ -65,6 +66,30 @@ export function MapScreen({ world }: Props) {
   const [pin, setPin] = useState<string | null>(null);
 
   useEffect(() => saveProgress(progress), [progress]);
+  // The play record for playtests (design 7.3), kept on this device only.
+  const [savedLog] = useState(() => loadLog(Date.now()));
+  const log = useRef(savedLog);
+  const record = (entry: LogEntry) => {
+    log.current = appendLog(log.current, entry, Date.now());
+    saveLog(log.current);
+  };
+  const loggedOpen = useRef(new Set(progress.opened));
+  useEffect(() => {
+    for (const d of progress.opened) {
+      if (loggedOpen.current.has(d)) continue;
+      loggedOpen.current.add(d);
+      record({ kind: 'opened', device: d });
+    }
+  }, [progress.opened]);
+  const exportRecord = () => {
+    const body = JSON.stringify({ summary: summarize(world, log.current), events: log.current.events }, null, 2);
+    const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'hello-packet-record.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   // Toasts fade after a while; a new one restarts the clock.
   useEffect(() => {
     if (state.events.length === 0) return;
@@ -117,7 +142,11 @@ export function MapScreen({ world }: Props) {
     setAsking(null);
     setVerdicts({});
     setPin(null);
-    setState(start(world, initialProgress(world)));
+    clearLog();
+    log.current = emptyLog(Date.now());
+    const fresh = start(world, initialProgress(world));
+    loggedOpen.current = new Set(fresh.progress.opened);
+    setState(fresh);
   };
 
   // What the board shows.
@@ -168,7 +197,10 @@ export function MapScreen({ world }: Props) {
     shownAreas.find((a) => !progress.opened.includes(a.target));
   const goalArea = shownAreas.find((a) => !progress.opened.includes(a.target));
   const steps = hintArea ? (hintSteps[hintArea.id] ?? 0) : 0;
-  const showStep = (area: string, n: number) => setHintSteps((h) => ({ ...h, [area]: Math.max(h[area] ?? 0, n) }));
+  const showStep = (area: string, n: number) => {
+    if (n > (hintSteps[area] ?? 0)) record({ kind: 'hint', area, step: n });
+    setHintSteps((h) => ({ ...h, [area]: Math.max(h[area] ?? 0, n) }));
+  };
   // Where the packet for an area's target stops now, if it does.
   const stuckAt = (area: { target: string }) => {
     const r = reach.get(area.target);
@@ -182,6 +214,7 @@ export function MapScreen({ world }: Props) {
   };
   const skipGuess = () => {
     if (!asking) return;
+    record({ kind: 'guess', area: asking, result: 'skipped' });
     showStep(asking, 3);
     setPin(asking);
     setAsking(null);
@@ -201,6 +234,7 @@ export function MapScreen({ world }: Props) {
       setPin(null);
       return;
     }
+    record({ kind: 'guess', area: area.id, result: id === at ? 'right' : 'wrong' });
     setVerdicts((v) => ({ ...v, [area.id]: t(id === at ? 'ui.predictRight' : 'ui.predictWrong', { name: name(at) }) }));
     showStep(area.id, 3);
     setPin(area.id);
@@ -270,6 +304,7 @@ export function MapScreen({ world }: Props) {
           asking={asking !== null && asking === hintArea?.id}
           onSkipGuess={skipGuess}
           verdict={hintArea ? verdicts[hintArea.id] : undefined}
+          onExport={exportRecord}
           goal={goalArea ? t('ui.goal', { name: name(goalArea.target) }) : undefined}
           note={
             state.intro ? (

@@ -179,6 +179,8 @@ export const ja: Record<string, string> = {
   'ui.play': 'あそぶ',
   'ui.piko': 'ピコ',
   'ui.guide': 'ガイド',
+  'ui.recordExport': 'プレイの記録を書き出す',
+  'ui.recordNote': 'どのエリアにどれだけ時間がかかったかの記録です。この端末の中だけに保存し、送信しません',
   'ui.goal': 'いまの目標：{name} にパケットを届けよう',
   'ui.hintNone': 'いま見えているエリアは、ぜんぶつながったよ。',
   'ui.ok': 'わかった',

@@ -94,4 +94,25 @@ describe('the review notebook', () => {
     const again = await openNotebook(u);
     expect(tab(again, 'サブネットマスク').getAttribute('aria-selected')).toBe('true');
   });
+
+  it('writes out a record of this play, kept only on this device', async () => {
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((b: Blob) => {
+      blobs.push(b);
+      return 'blob:record';
+    });
+    URL.revokeObjectURL = vi.fn();
+    const u = await play();
+    const box = (n: number) => screen.getAllByLabelText(`PC2 の IP アドレス 第${n}オクテット`)[0]!;
+    await u.type(box(3), '1');
+    await u.type(box(4), '20');
+    const book = await openNotebook(u);
+    expect(screen.getByRole('region', { name: 'ガイド' }).textContent).toContain('送信しません');
+    await u.click(screen.getByRole('button', { name: 'プレイの記録を書き出す' }));
+    expect(blobs).toHaveLength(1);
+    const record = JSON.parse(await blobs[0]!.text());
+    expect(record.summary.areas.find((a: { area: string }) => a.area === 'home').openedAtSec).not.toBeNull();
+    expect(record.events.some((e: { kind: string; device?: string }) => e.kind === 'opened' && e.device === 'pc2')).toBe(true);
+    expect(book).toBeTruthy();
+  });
 });

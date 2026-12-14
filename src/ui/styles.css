@@ -311,6 +311,9 @@
 .guide-tabs button.is-current { color: var(--accent); border-bottom-color: var(--accent); }
 .guide-tabs button:hover { color: var(--accent); }
 .guide-none { margin: 0; color: var(--ink-soft); font-size: 14px; }
+.guide-record { margin-top: 16px; padding-top: 12px; border-top: 2px dashed var(--line); }
+.guide-record button { font: inherit; font-size: 13px; font-weight: 700; padding: 5px 14px; border-radius: 999px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; }
+.guide-record p { margin: 6px 0 0; font-size: 12px; color: var(--ink-soft); line-height: 1.6; }
 .guide-goal { margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; background: #eef0fb; font-weight: 800; font-size: 15px; }
 .hints h2 { font-size: 15px; }
 /* Piko's message sits on top of the guide until the player says OK. */

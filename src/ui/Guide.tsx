@@ -17,6 +17,8 @@ interface Props {
   asking?: boolean;
   onSkipGuess?: () => void;
   verdict?: string;
+  /** writes out the play record (design 7.3) */
+  onExport?: () => void;
   /** what to do now, in one line */
   goal?: string;
   /** Piko's latest message, shown on top until dismissed */
@@ -29,7 +31,7 @@ type Tab = 'hint' | 'notebook';
  * The guide: always on screen beside the board (below it on phones), so hints, the review notebook and
  * Piko's messages never cover what the player was looking at.
  */
-export function Guide({ world, progress, examples, hint, hintSteps, onOpenHint, asking, onSkipGuess, verdict, goal, note }: Props) {
+export function Guide({ world, progress, examples, hint, hintSteps, onOpenHint, asking, onSkipGuess, verdict, goal, note, onExport }: Props) {
   const [tab, setTab] = useState<Tab>('hint');
   const [page, setPage] = useState<Concept>('ip');
   const tabs: { id: Tab; label: string }[] = [
@@ -64,7 +66,17 @@ export function Guide({ world, progress, examples, hint, hintSteps, onOpenHint, 
             <p className="guide-none">{t('ui.hintNone')}</p>
           )
         ) : (
-          <Notebook world={world} progress={progress} examples={examples} page={page} onPage={setPage} />
+          <>
+            <Notebook world={world} progress={progress} examples={examples} page={page} onPage={setPage} />
+            {onExport && (
+              <footer className="guide-record">
+                <button type="button" onClick={onExport}>
+                  {t('ui.recordExport')}
+                </button>
+                <p>{t('ui.recordNote')}</p>
+              </footer>
+            )}
+          </>
         )}
       </div>
     </section>
