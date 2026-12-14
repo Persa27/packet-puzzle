@@ -85,6 +85,14 @@ describe('the map screen', () => {
     expect(document.body.textContent).not.toContain('パケットが届くかどうか');
   });
 
+  it('shows no settings panel until a device is picked', async () => {
+    const u = await play();
+    expect(screen.queryByRole('region', { name: '設定' })).toBeNull();
+    expect(document.body.textContent).not.toContain('設定が表示されます');
+    await u.click(screen.getByRole('button', { name: /^PC2（/ }));
+    expect(screen.getByRole('region', { name: '設定' })).toBeTruthy();
+  });
+
   it('explains why a selected device is not reached', async () => {
     const u = await play();
     await u.click(screen.getByRole('button', { name: /^プリンター（/ }));

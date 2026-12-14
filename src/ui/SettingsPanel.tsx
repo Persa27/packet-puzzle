@@ -16,18 +16,20 @@ const slotId = (r: SlotRef) => `${r.device}:${r.iface}:${r.field}`;
 
 export function SettingsPanel({ scene, device, slots, onOctet, onPaste }: Props) {
   const d = scene.network.devices.find((x) => x.id === device);
-  const multiIface = (d?.interfaces.length ?? 0) > 1;
-  const name = d ? deviceName(d.id, d.kind) : '';
+  // Nothing to show before a device is picked; the space goes to the guide.
+  if (!d) return null;
+  const name = deviceName(d.id, d.kind);
+  const multiIface = d.interfaces.length > 1;
+  const router = d.kind === 'router' || d.kind === 'internet';
   return (
-    <section className={d ? 'panel has-device' : 'panel'} aria-label={t('ui.settings')}>
+    <section className="panel" aria-label={t('ui.settings')}>
       <header className="panel-head">
-        <h2>{d ? name : t('ui.settings')}</h2>
+        <h2>{name}</h2>
       </header>
-      {!d && <p className="panel-note">{t('ui.selectDevice')}</p>}
-      {d && slots.length === 0 && <p className="panel-note">{t('ui.noSlots')}</p>}
+      {slots.length === 0 && <p className="panel-note">{t('ui.noSlots')}</p>}
       <ul className="slots">
         {slots.map((s) => {
-          const label = fieldLabel(s.ref.field, d?.kind === 'router' || d?.kind === 'internet');
+          const label = fieldLabel(s.ref.field, router);
           const shown = s.ref.field === 'dhcp' && s.value === 'on' ? 'ON' : (s.value ?? t('ui.empty'));
           return (
             <li key={slotId(s.ref)} className={`slot${s.input ? ' is-input' : ' is-fixed'}`} data-field={s.ref.field}>

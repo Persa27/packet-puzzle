@@ -10,7 +10,6 @@ export const ja: Record<string, string> = {
   'ui.bubbleShow': '{name} の吹き出しを表示',
   'ui.handEmpty': '手札はすべて使いました',
   'ui.settings': '設定',
-  'ui.selectDevice': '盤面の機器を選ぶと、設定が表示されます',
   'ui.noSlots': 'この機器には設定できる項目がありません',
   'ui.locked': '固定',
   'ui.empty': '（空き）',

@@ -186,7 +186,6 @@
   .route-info h2 { display: none; }
   .level-side { padding: 10px 12px 16px; gap: 10px; border-top: 2px solid var(--line); }
   /* The board's bubbles already hold every setting; the panel comes back, with large boxes, once a device is picked. */
-  .level-side > .panel:not(.has-device) { display: none; }
   .level-side > .panel { order: -1; padding: 12px; }
   /* Full-size boxes for thumbs: the board's bubbles are drawn small on a phone. */
   .slot .octet.is-editable { min-height: 36px; width: 3.4ch; font-size: 18px; }
