@@ -57,6 +57,8 @@ describe('the review notebook', () => {
     const u = await play();
     const book = await openNotebook(u);
     expect(within(book).getByRole('tabpanel').textContent).toContain('PC2 → 192.168.1.20');
+    await u.click(tab(book, 'サブネットマスク'));
+    expect(within(book).getByRole('tabpanel').textContent).toContain('タブレット → 255.255.255.0');
     await u.click(tab(book, 'デフォルトゲートウェイ'));
     const gw = within(book).getByRole('tabpanel').textContent;
     expect(gw).toContain('ホーム PC → 192.168.1.1（ルーター1）');

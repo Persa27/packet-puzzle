@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { Board } from '../../src/ui/Board';
 import { initialProgress } from '../../src/world/progress';
@@ -83,5 +83,19 @@ describe('panning and zooming', () => {
     const before = box(svg);
     fireEvent.pointerMove(svg, { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 180, clientY: 100 });
     expect(box(svg)).toEqual(before);
+  });
+
+  it('lets a tap on a device stay a tap: the board takes the pointer only once a drag starts', () => {
+    // A captured pointer sends its click to the board, so the device would never hear it.
+    const { container } = board();
+    const svg = container.querySelector('svg')!;
+    const capture = vi.fn();
+    svg.setPointerCapture = capture;
+    const device = container.querySelector('[data-device="home"]')!;
+    fireEvent.pointerDown(device, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(svg, { pointerId: 1, clientX: 102, clientY: 101 });
+    expect(capture).not.toHaveBeenCalled();
+    fireEvent.pointerMove(svg, { pointerId: 1, clientX: 130, clientY: 100 });
+    expect(capture).toHaveBeenCalledWith(1);
   });
 });

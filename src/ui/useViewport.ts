@@ -10,6 +10,8 @@ export interface Box {
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
 const FOCUS_MS = 450;
+/** How far a pointer moves before a press counts as a drag rather than a tap. */
+const DRAG_PX = 6;
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
 /** Largest area shown at zoom 1, in board units: a bigger map is explored by panning. */
@@ -53,6 +55,8 @@ export function useViewport(base: Box, max: { w: number; h: number } = MAX_VIEW)
   const [view, setView] = useState<{ zoom: number; centre: { x: number; y: number } | null }>({ zoom: 1, centre: null });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<number | null>(null);
+  /** pointers that have moved far enough to be a drag; until then a press may still be a tap */
+  const dragging = useRef(new Set<number>());
   const anim = useRef<number | null>(null);
 
   const w = Math.min(base.w, max.w) / view.zoom;
@@ -82,8 +86,7 @@ export function useViewport(base: Box, max: { w: number; h: number } = MAX_VIEW)
     onPointerDown: (e: PointerEvent<SVGSVGElement>) => {
       if ((e.target as Element).closest?.('input, button')) return;
       stopAnim();
-      // Keep getting this pointer's moves and its release even outside the board.
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      // No capture yet: a captured pointer sends its click to the board, and a tap on a device would be lost.
       pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       pinch.current = null;
     },
@@ -93,9 +96,16 @@ export function useViewport(base: Box, max: { w: number; h: number } = MAX_VIEW)
       // A mouse whose button came up somewhere we did not hear about is no longer dragging.
       if (e.pointerType === 'mouse' && e.buttons === 0) {
         pointers.current.delete(e.pointerId);
+        dragging.current.delete(e.pointerId);
         return;
       }
       const now = { x: e.clientX, y: e.clientY };
+      if (!dragging.current.has(e.pointerId)) {
+        if (Math.hypot(now.x - last.x, now.y - last.y) < DRAG_PX) return;
+        dragging.current.add(e.pointerId);
+        // A drag now: keep getting this pointer's moves and its release even outside the board.
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      }
       pointers.current.set(e.pointerId, now);
       if (pointers.current.size >= 2) {
         const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
@@ -112,14 +122,17 @@ export function useViewport(base: Box, max: { w: number; h: number } = MAX_VIEW)
     },
     onPointerUp: (e: PointerEvent<SVGSVGElement>) => {
       pointers.current.delete(e.pointerId);
+      dragging.current.delete(e.pointerId);
       pinch.current = null;
     },
     onLostPointerCapture: (e: PointerEvent<SVGSVGElement>) => {
       pointers.current.delete(e.pointerId);
+      dragging.current.delete(e.pointerId);
       pinch.current = null;
     },
     onPointerCancel: (e: PointerEvent<SVGSVGElement>) => {
       pointers.current.delete(e.pointerId);
+      dragging.current.delete(e.pointerId);
       pinch.current = null;
     },
   };

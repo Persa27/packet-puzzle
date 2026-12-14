@@ -183,3 +183,24 @@ describe('simulate (reserved host addresses)', () => {
     expect(r.ok).toBe(true);
   });
 });
+
+describe('a mask too narrow for the neighbours on the same switch', () => {
+  // The tablet's /28 (192.168.1.32–47) leaves out pc1 at .10, though both are on one switch.
+  const net = () => lan(pc('pc1', { ip: '192.168.1.10', mask: M }), pc('tab', { ip: '192.168.1.40', mask: '255.255.255.240' }));
+
+  it('blames the mask, not the missing gateway, when the reply cannot find its way', () => {
+    const r = simulate(net(), { from: 'pc1', to: '192.168.1.40', protocol: 'icmp' });
+    expect(r.ok).toBe(false);
+    expect(r.failure).toMatchObject({ at: 'tab', reason: 'MASK_SPLITS_NEIGHBOR', direction: 'reply', slot: { device: 'tab', field: 'mask' } });
+  });
+
+  it('still says NO_GATEWAY when the destination really is on another network', () => {
+    const r = simulate(net(), { from: 'tab', to: '192.168.9.9', protocol: 'icmp' });
+    expect(r.failure?.reason).toBe('NO_GATEWAY');
+  });
+
+  it('works once the mask matches the neighbours', () => {
+    const fixed = lan(pc('pc1', { ip: '192.168.1.10', mask: M }), pc('tab', { ip: '192.168.1.40', mask: M }));
+    expect(simulate(fixed, { from: 'pc1', to: '192.168.1.40', protocol: 'icmp' }).ok).toBe(true);
+  });
+});

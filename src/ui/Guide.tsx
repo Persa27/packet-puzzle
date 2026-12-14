@@ -13,6 +13,10 @@ interface Props {
   hint: Hint | undefined;
   hintSteps: number;
   onOpenHint: () => void;
+  /** the hint is waiting for a guess of where the packet stops */
+  asking?: boolean;
+  onSkipGuess?: () => void;
+  verdict?: string;
   /** what to do now, in one line */
   goal?: string;
   /** Piko's latest message, shown on top until dismissed */
@@ -25,7 +29,7 @@ type Tab = 'hint' | 'notebook';
  * The guide: always on screen beside the board (below it on phones), so hints, the review notebook and
  * Piko's messages never cover what the player was looking at.
  */
-export function Guide({ world, progress, examples, hint, hintSteps, onOpenHint, goal, note }: Props) {
+export function Guide({ world, progress, examples, hint, hintSteps, onOpenHint, asking, onSkipGuess, verdict, goal, note }: Props) {
   const [tab, setTab] = useState<Tab>('hint');
   const [page, setPage] = useState<Concept>('ip');
   const tabs: { id: Tab; label: string }[] = [
@@ -55,7 +59,7 @@ export function Guide({ world, progress, examples, hint, hintSteps, onOpenHint, 
       <div className="guide-body" role="tabpanel" id={`guide-${tab}`} aria-labelledby={`guide-tab-${tab}`}>
         {tab === 'hint' ? (
           hint ? (
-            <Hints hint={hint} opened={hintSteps} onOpen={onOpenHint} />
+            <Hints hint={hint} opened={hintSteps} onOpen={onOpenHint} asking={asking} onSkip={onSkipGuess} verdict={verdict} />
           ) : (
             <p className="guide-none">{t('ui.hintNone')}</p>
           )

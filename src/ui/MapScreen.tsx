@@ -57,6 +57,12 @@ export function MapScreen({ world }: Props) {
   const { progress } = state;
   const [selected, setSelected] = useState<string | null>(null);
   const [hintSteps, setHintSteps] = useState<Record<string, number>>({});
+  /** the area whose hint waits for a guess of where the packet stops */
+  const [asking, setAsking] = useState<string | null>(null);
+  /** how each area's guess went */
+  const [verdicts, setVerdicts] = useState<Record<string, string>>({});
+  /** keeps the hint on the area just guessed about, until another device is picked */
+  const [pin, setPin] = useState<string | null>(null);
 
   useEffect(() => saveProgress(progress), [progress]);
   // Toasts fade after a while; a new one restarts the clock.
@@ -108,6 +114,9 @@ export function MapScreen({ world }: Props) {
     clearProgress();
     setSelected(null);
     setHintSteps({});
+    setAsking(null);
+    setVerdicts({});
+    setPin(null);
     setState(start(world, initialProgress(world)));
   };
 
@@ -154,11 +163,49 @@ export function MapScreen({ world }: Props) {
 
   // Hints follow the selected device's area, else the first open puzzle.
   const hintArea =
+    world.areas.find((a) => a.id === (asking ?? pin)) ??
     world.areas.find((a) => selected !== null && a.devices.includes(selected) && revealed.includes(a.id)) ??
     shownAreas.find((a) => !progress.opened.includes(a.target));
   const goalArea = shownAreas.find((a) => !progress.opened.includes(a.target));
   const steps = hintArea ? (hintSteps[hintArea.id] ?? 0) : 0;
-  const openHint = () => hintArea && setHintSteps((h) => ({ ...h, [hintArea.id]: Math.min(3, (h[hintArea.id] ?? 0) + 1) }));
+  const showStep = (area: string, n: number) => setHintSteps((h) => ({ ...h, [area]: Math.max(h[area] ?? 0, n) }));
+  // Where the packet for an area's target stops now, if it does.
+  const stuckAt = (area: { target: string }) => {
+    const r = reach.get(area.target);
+    return r && !r.ok ? r.result.failure?.at : undefined;
+  };
+  const openHint = () => {
+    if (!hintArea) return;
+    // Before the answer, ask where it stops (design 4.5); an area already reached just shows it.
+    if (steps === 2 && stuckAt(hintArea)) setAsking(hintArea.id);
+    else showStep(hintArea.id, steps + 1);
+  };
+  const skipGuess = () => {
+    if (!asking) return;
+    showStep(asking, 3);
+    setPin(asking);
+    setAsking(null);
+  };
+  const pick = (id: string) => {
+    setSelected(id);
+    const area = asking ? world.areas.find((a) => a.id === asking) : undefined;
+    const at = area && stuckAt(area);
+    if (!area) {
+      setPin(null);
+      return;
+    }
+    // Solved while waiting for the guess: nothing stops any more, so just show the answer.
+    if (!at) {
+      showStep(area.id, 3);
+      setAsking(null);
+      setPin(null);
+      return;
+    }
+    setVerdicts((v) => ({ ...v, [area.id]: t(id === at ? 'ui.predictRight' : 'ui.predictWrong', { name: name(at) }) }));
+    showStep(area.id, 3);
+    setPin(area.id);
+    setAsking(null);
+  };
 
   const toast = (e: GameEvent) => {
     if (e.kind === 'opened') return t('ui.toastOpened', { name: name(e.device) });
@@ -185,7 +232,7 @@ export function MapScreen({ world }: Props) {
           scene={scene}
           entries={entries}
           selected={selected}
-          onSelectDevice={setSelected}
+          onSelectDevice={pick}
           onOctet={onOctet}
           onPaste={onPaste}
           runs={runs}
@@ -220,6 +267,9 @@ export function MapScreen({ world }: Props) {
           hint={hintArea?.hint}
           hintSteps={steps}
           onOpenHint={openHint}
+          asking={asking !== null && asking === hintArea?.id}
+          onSkipGuess={skipGuess}
+          verdict={hintArea ? verdicts[hintArea.id] : undefined}
           goal={goalArea ? t('ui.goal', { name: name(goalArea.target) }) : undefined}
           note={
             state.intro ? (

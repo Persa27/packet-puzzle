@@ -97,6 +97,15 @@ function walk(ctx: Ctx, start: Device, src: string, dst: string, direction: Dire
     if (cur.kind === 'internet' && (isPrivate(src) || isPrivate(dst))) return stop('L3', 'PRIVATE_IP_ON_INTERNET');
 
     const route = selectRoute(cur, dst);
+    if (!route.ok && route.reason === 'NO_GATEWAY') {
+      // With no gateway the packet goes nowhere either way, but when the destination sits on this very
+      // switch the real fault is a mask too narrow to see it as a neighbour.
+      const near = cur.interfaces.find((i) => {
+        const segment = ctx.segments.get(ifaceKey(cur.id, i.id));
+        return segment !== undefined && findHostsByIp(ctx.net, ctx.segments, segment, dst).some((h) => h.device !== cur.id);
+      });
+      if (near) return stop('L3', 'MASK_SPLITS_NEIGHBOR', { device: cur.id, iface: near.id, field: 'mask' });
+    }
     if (!route.ok) return stop('L3', route.reason, route.slot);
 
     const nextHopIp = route.nextHop ?? dst;

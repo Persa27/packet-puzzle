@@ -236,6 +236,10 @@
   border: 2px dashed var(--accent); background: none; color: var(--accent); font-weight: 700;
 }
 .hint-next:hover { background: #f6f4ff; }
+.hint-ask { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #fff7e0; border: 2px dashed #e0a800; }
+.hint-ask p { margin: 0 0 8px; font-size: 14px; font-weight: 700; line-height: 1.6; }
+.hint-skip { font: inherit; font-size: 13px; padding: 4px 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); cursor: pointer; }
+.hint-verdict { font-weight: 800; color: var(--accent); }
 
 /* The clear banner explains why the packet got through. */
 .why { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #f6f4ff; text-align: left; }

@@ -89,6 +89,8 @@ export const FAILURE_CODES = [
   'GATEWAY_NOT_IN_SUBNET',
   'GATEWAY_IS_SELF',
   'GATEWAY_NOT_ROUTER',
+  /** the destination is on the same switch, but the mask is too narrow to count it as a neighbour */
+  'MASK_SPLITS_NEIGHBOR',
   'HOST_UNREACHABLE',
   'IP_CONFLICT',
   'PRIVATE_IP_ON_INTERNET',

@@ -73,3 +73,31 @@ describe('router labels', () => {
     }
   });
 });
+
+describe('chapter 1 twists', () => {
+  const type = (p: ReturnType<typeof replay>, device: string, field: 'ip' | 'mask', octets: number[]) => {
+    const slot = world.inputs.find((i) => i.slot.device === device && i.slot.field === field)!.slot;
+    octets.forEach((o, i) => (p = typeOctet(world, p, slot, i, String(o))));
+    return settle(world, p);
+  };
+
+  it('asks for the tablet\'s mask, which starts too narrow to see the home PC', () => {
+    const input = world.inputs.find((i) => i.slot.device === 'tablet' && i.slot.field === 'mask');
+    expect(input?.initial).toEqual([255, 255, 255, 240]);
+    const firstTwo = replay(world.solution.slice(0, 2));
+    expect(firstTwo.revealed).toContain('study');
+    const r = settle(world, firstTwo).reach.get('tablet')!;
+    expect(r.ok).toBe(false);
+    expect(r.result.failure).toMatchObject({ reason: 'MASK_SPLITS_NEIGHBOR', slot: { device: 'tablet', field: 'mask' } });
+    expect(type(firstTwo, 'tablet', 'mask', [255, 255, 255, 0]).reach.get('tablet')?.ok).toBe(true);
+  });
+
+  it('splits the next town in two, so "the first three numbers match" is not enough for PC4', () => {
+    const before = replay(world.solution.filter((s) => s.input.slot.device !== 'pc4'));
+    expect(before.revealed).toContain('apartment');
+    expect(type(before, 'pc4', 'ip', [192, 168, 2, 30]).reach.get('pc4')?.ok).toBe(false);
+    expect(type(before, 'pc4', 'ip', [192, 168, 2, 129]).reach.get('pc4')?.ok).toBe(false);
+    expect(type(before, 'pc4', 'ip', [192, 168, 2, 130]).reach.get('pc4')?.ok).toBe(true);
+  });
+});
+

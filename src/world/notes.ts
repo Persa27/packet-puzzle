@@ -24,8 +24,8 @@ export interface Example {
 }
 
 /**
- * Values on this map that work now: the starting PC's own address and mask, typed addresses that packets
- * reach, gateways whose arrow says "exit", and DNS servers that have found a name.
+ * Values on this map that work now: the starting PC's own address and mask, typed addresses and masks of
+ * devices that packets reach, gateways whose arrow says "exit", and DNS servers that have found a name.
  */
 export function workingExamples(world: World, p: Progress): Record<Concept, Example[]> {
   const out: Record<Concept, Example[]> = { ip: [], mask: [], gateway: [], dns: [] };
@@ -46,7 +46,7 @@ export function workingExamples(world: World, p: Progress): Record<Concept, Exam
     if (octets.length !== 4 || octets.some((o) => !/^\d+$/.test(o))) continue;
     const value = octets.join('.');
     const works =
-      field === 'ip'
+      field === 'ip' || field === 'mask'
         ? reach.get(device)?.ok === true
         : field === 'gateway'
           ? gateways.some((g) => g.from === device && g.state === 'ok')

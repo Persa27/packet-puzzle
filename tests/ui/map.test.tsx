@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../../src/ui/App';
-import { t } from '../../src/i18n';
+import { deviceName, t } from '../../src/i18n';
 import { world } from '../../src/world/map';
 import { initialProgress, settle } from '../../src/world/progress';
 import { SAVE_KEY, saveProgress } from '../../src/world/save';
@@ -145,6 +145,36 @@ describe('the guide', () => {
     const u = await play();
     await u.click(screen.getAllByLabelText('PC2 の IP アドレス 第3オクテット')[0]!);
     expect(screen.getByRole('region', { name: '設定' }).querySelector('h2')?.textContent).toBe('PC2');
+  });
+
+  it('asks where the packet stops before showing the answer', async () => {
+    const u = await play();
+    for (const label of ['ヒントを見る', 'もう少し教えて', '答えを見る']) await u.click(screen.getByRole('button', { name: label }));
+    const hints = () => screen.getByRole('region', { name: 'ピコのヒント' }).textContent;
+    expect(hints()).toContain('どの機器で止まっている');
+    expect(hints()).not.toContain(t('hint.home.action'));
+    const at = settle(world, initialProgress(world)).reach.get('pc2')!.result.failure!.at;
+    const kind = world.network.devices.find((d) => d.id === at)!.kind;
+    await u.click(screen.getByRole('button', { name: new RegExp(`^${deviceName(at, kind)}（`) }));
+    expect(hints()).toContain('当たり');
+    expect(hints()).toContain(t('hint.home.action'));
+  });
+
+  it('says where it really stopped after a wrong guess', async () => {
+    const u = await play();
+    for (const label of ['ヒントを見る', 'もう少し教えて', '答えを見る']) await u.click(screen.getByRole('button', { name: label }));
+    const at = settle(world, initialProgress(world)).reach.get('pc2')!.result.failure!.at;
+    const other = at === 'r1' ? 'sw1' : 'r1';
+    await u.click(screen.getByRole('button', { name: new RegExp(`^${deviceName(other, world.network.devices.find((d) => d.id === other)!.kind)}（`) }));
+    const text = screen.getByRole('region', { name: 'ピコのヒント' }).textContent;
+    expect(text).toContain('実は');
+    expect(text).toContain(t('hint.home.action'));
+  });
+
+  it('lets a player who has no idea see the answer anyway', async () => {
+    const u = await play();
+    for (const label of ['ヒントを見る', 'もう少し教えて', '答えを見る', 'わからない']) await u.click(screen.getByRole('button', { name: label }));
+    expect(screen.getByRole('region', { name: 'ピコのヒント' }).textContent).toContain(t('hint.home.action'));
   });
 
   it('is never hidden behind a closed drawer', async () => {
