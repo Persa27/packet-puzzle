@@ -10,12 +10,11 @@ interface Props {
   slots: SlotView[];
   onOctet: (ref: SlotRef, index: number, text: string) => void;
   onPaste: (ref: SlotRef, index: number, text: string) => void;
-  onClose?: () => void;
 }
 
 const slotId = (r: SlotRef) => `${r.device}:${r.iface}:${r.field}`;
 
-export function SettingsPanel({ scene, device, slots, onOctet, onPaste, onClose }: Props) {
+export function SettingsPanel({ scene, device, slots, onOctet, onPaste }: Props) {
   const d = scene.network.devices.find((x) => x.id === device);
   const multiIface = (d?.interfaces.length ?? 0) > 1;
   const name = d ? deviceName(d.id, d.kind) : '';
@@ -23,11 +22,6 @@ export function SettingsPanel({ scene, device, slots, onOctet, onPaste, onClose 
     <section className="panel" aria-label={t('ui.settings')}>
       <header className="panel-head">
         <h2>{d ? name : t('ui.settings')}</h2>
-        {onClose && (
-          <button type="button" className="panel-close" onClick={onClose}>
-            {t('ui.close')}
-          </button>
-        )}
       </header>
       {!d && <p className="panel-note">{t('ui.selectDevice')}</p>}
       {d && slots.length === 0 && <p className="panel-note">{t('ui.noSlots')}</p>}

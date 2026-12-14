@@ -61,9 +61,12 @@ describe('the map screen', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     await typeInto(u, 'プリンター の IP アドレス 第3オクテット', '1');
     expect(screen.getByRole('status').textContent).toContain('デフォルトゲートウェイ を手に入れた！');
-    expect(screen.getByRole('dialog', { name: 'ピコ' }).textContent).toContain('外へ出るときの出口');
-    await u.click(screen.getByRole('button', { name: 'わかった' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    const piko = screen.getByRole('region', { name: 'ピコ' });
+    expect(piko.textContent).toContain('外へ出るときの出口');
+    expect(screen.getByRole('region', { name: 'ガイド' }).contains(piko)).toBe(true);
+    await u.click(screen.getByRole('button', { name: 'わかった' }));
+    expect(screen.queryByRole('region', { name: 'ピコ' })).toBeNull();
     expect(screen.getAllByLabelText('ホーム PC の デフォルトゲートウェイ 第3オクテット').length).toBeGreaterThan(0);
   });
 
@@ -86,11 +89,33 @@ describe('the map screen', () => {
   it('shows the ending once', async () => {
     saveProgress(replay());
     const u = await play();
-    expect(screen.getByRole('dialog', { name: 'ピコ' }).textContent).toContain('とどいた！');
+    expect(screen.getByRole('region', { name: 'ピコ' }).textContent).toContain('とどいた！');
     await u.click(screen.getByRole('button', { name: 'わかった' }));
     cleanup();
     await play();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'ピコ' })).toBeNull();
+  });
+});
+
+describe('the guide', () => {
+  it('shows the hints from the start, without a button to open them', async () => {
+    await play();
+    expect(screen.getByRole('tab', { name: 'ヒント' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('region', { name: 'ピコのヒント' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'ヒント' })).toBeNull();
+  });
+
+  it('keeps an opened hint step when another device is picked and picked back', async () => {
+    const u = await play();
+    await u.click(screen.getByRole('button', { name: 'ヒントを見る' }));
+    const first = screen.getByRole('region', { name: 'ピコのヒント' }).textContent;
+    await u.click(screen.getByRole('button', { name: /^PC2（/ }));
+    expect(screen.getByRole('region', { name: 'ピコのヒント' }).textContent).toBe(first);
+  });
+
+  it('is never hidden behind a closed drawer', async () => {
+    await play();
+    expect(screen.getByRole('region', { name: 'ガイド' }).closest('[inert]')).toBeNull();
   });
 });
 

@@ -26,8 +26,8 @@ async function play() {
   return u;
 }
 async function openNotebook(u: ReturnType<typeof user>) {
-  await u.click(screen.getByRole('button', { name: 'ふりかえり' }));
-  return screen.getByRole('dialog', { name: 'ふりかえり' });
+  await u.click(screen.getByRole('tab', { name: 'ふりかえり' }));
+  return screen.getByRole('region', { name: 'ふりかえり' });
 }
 const tab = (book: HTMLElement, name: string) => within(book).getByRole('tab', { name }) as HTMLButtonElement;
 
@@ -76,10 +76,20 @@ describe('the review notebook', () => {
     expect(within(book).getByRole('tabpanel').textContent).not.toContain('→');
   });
 
-  it('closes', async () => {
+  it('opens beside the board instead of covering it', async () => {
+    const u = await play();
+    await openNotebook(u);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('region', { name: 'ガイド' }).contains(screen.getByRole('region', { name: 'ふりかえり' }))).toBe(true);
+  });
+
+  it('switches back to the hints without losing the page', async () => {
     const u = await play();
     const book = await openNotebook(u);
-    await u.click(within(book).getByRole('button', { name: '閉じる' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await u.click(tab(book, 'サブネットマスク'));
+    await u.click(screen.getByRole('tab', { name: 'ヒント' }));
+    expect(screen.getByRole('region', { name: 'ピコのヒント' })).toBeTruthy();
+    const again = await openNotebook(u);
+    expect(tab(again, 'サブネットマスク').getAttribute('aria-selected')).toBe('true');
   });
 });

@@ -9,7 +9,7 @@ import type { Device, SlotRef } from '../sim/types';
 import type { GatewayLink } from '../game/gateway';
 import { bubbleRect, boxWidth, gatewayShape, planBoard, type Bow, type Side } from './boardLayout';
 import { OctetInput } from './OctetInput';
-import { MAX_VIEW, MAX_VIEW_PORTRAIT, useViewport } from './useViewport';
+import { focusPoint, MAX_VIEW, useViewport, viewLimit } from './useViewport';
 
 interface Props {
   scene: Scene;
@@ -39,7 +39,8 @@ interface Props {
   fogLinks?: { from: string; dx: number; dy: number }[];
   gateways?: GatewayLink[];
   /** when `key` changes, the view eases to centre on (x, y) */
-  focus?: { x: number; y: number; key: string };
+  /** the area to bring into view when its key changes: the box around its devices */
+  focus?: { minX: number; minY: number; maxX: number; maxY: number; key: string };
 }
 
 /** The key of a link between two devices, the same whichever end comes first. */
@@ -50,19 +51,24 @@ const BUBBLE_W = 240;
 const BUBBLE_H = 180;
 /** How many legs the NAT tag stays up after the packet passes the router. */
 const NAT_LEGS = 2.2;
+/** Room kept around an area brought into view: a device and the bubble beside it. */
+const FOCUS_MARGIN = 200;
 
-/** True when the element is taller than wide (phone portrait). Tracks resizes where supported. */
+/** How the board is drawn at its current size on screen (see viewLimit). Tracks resizes where supported. */
 function usePortrait() {
   const ref = useRef<SVGSVGElement>(null);
-  const [portrait, setPortrait] = useState(false);
+  const [limit, setLimit] = useState<ReturnType<typeof viewLimit>>({ portrait: false, max: MAX_VIEW });
   useEffect(() => {
     const el = ref.current?.parentElement;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setPortrait(el.clientHeight > el.clientWidth * 1.2));
+    const ro = new ResizeObserver(() => {
+      const next = viewLimit(el.clientWidth, el.clientHeight);
+      setLimit((l) => (l.portrait === next.portrait && Math.abs(l.max.h - next.max.h) < 1 ? l : next));
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  return [ref, portrait] as const;
+  return [ref, limit] as const;
 }
 
 export function Board({
@@ -83,7 +89,7 @@ export function Board({
   gateways = [],
   focus,
 }: Props) {
-  const [svgRef, portrait] = usePortrait();
+  const [svgRef, { portrait, max: viewMax }] = usePortrait();
   const raw = (id: string) => scene.layout[id] ?? { x: 0, y: 0 };
   const xs = scene.network.devices.map((d) => raw(d.id).x);
   const ys = scene.network.devices.map((d) => raw(d.id).y);
@@ -112,7 +118,7 @@ export function Board({
 
   const nets = deviceNetworks(scene, entries);
   const colors = networkColors([...nets.values()].flat());
-  const viewport = useViewport({ x: minX, y: minY, w: boardW, h: boardH }, portrait ? MAX_VIEW_PORTRAIT : MAX_VIEW);
+  const viewport = useViewport({ x: minX, y: minY, w: boardW, h: boardH }, viewMax);
   const focusKey = focus?.key;
   const focusRef = useRef(viewport.focus);
   useEffect(() => {
@@ -120,12 +126,13 @@ export function Board({
   });
   useEffect(() => {
     if (focus && focusKey !== undefined) {
-      const p = transpose ? { x: focus.y, y: focus.x } : focus;
+      const box = transpose ? { minX: focus.minY, minY: focus.minX, maxX: focus.maxY, maxY: focus.maxX } : focus;
+      const p = focusPoint(box, viewMax, FOCUS_MARGIN);
       focusRef.current(p.x, p.y);
     }
-    // Only a new key moves the view; the point itself may be recomputed on every render.
+    // Only a new key, or the board turning on its side, moves the view; the box itself may be recomputed on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusKey]);
+  }, [focusKey, transpose]);
   const shift = (dx: number, dy: number) => (transpose ? { dx: dy, dy: dx } : { dx, dy });
 
   return (

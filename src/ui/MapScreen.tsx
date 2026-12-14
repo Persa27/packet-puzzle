@@ -12,9 +12,8 @@ import { areaOf, simNetwork, visibleDevices, visibleScene } from '../world/scene
 import type { Progress, World } from '../world/schema';
 import type { WeaponId } from '../world/weapons';
 import { Board, linkKey } from './Board';
-import { Dialog } from './Dialog';
-import { Hints } from './Hints';
-import { Notebook } from './Notebook';
+import { Guide } from './Guide';
+import { PikoNote } from './PikoNote';
 import { RouteInfo } from './RouteInfo';
 import { SettingsPanel } from './SettingsPanel';
 
@@ -57,10 +56,7 @@ export function MapScreen({ world }: Props) {
   const [state, setState] = useState<State>(() => start(world, loadProgress(world)));
   const { progress } = state;
   const [selected, setSelected] = useState<string | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
   const [hintSteps, setHintSteps] = useState<Record<string, number>>({});
-  const [notebookOpen, setNotebookOpen] = useState(false);
-  const phone = usePhone();
 
   useEffect(() => saveProgress(progress), [progress]);
   // Toasts fade after a while; a new one restarts the clock.
@@ -136,11 +132,11 @@ export function MapScreen({ world }: Props) {
   const faults = selectedReach && !selectedReach.ok && selectedReach.result.failure?.slot ? [selectedReach.result.failure.slot] : [];
   const gateways = gatewayLinks(scene, entries);
 
-  const centre = (devices: string[]) => {
+  const extent = (devices: string[]) => {
     const ps = devices.map((id) => world.layout[id] ?? { x: 0, y: 0 });
     const xs = ps.map((p) => p.x);
     const ys = ps.map((p) => p.y);
-    return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, top: Math.min(...ys) };
+    return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
   };
   const shownAreas = world.areas.filter((a) => revealed.includes(a.id));
   const areas = shownAreas.map((a) => ({ name: a.name, devices: a.devices }));
@@ -154,7 +150,7 @@ export function MapScreen({ world }: Props) {
     return [{ from, dx: ((b.x - a.x) / len) * FOG_LEN, dy: ((b.y - a.y) / len) * FOG_LEN }];
   });
   const focusArea = world.areas.find((a) => a.id === state.focus);
-  const focus = focusArea ? { ...centre(focusArea.devices), key: focusArea.id } : undefined;
+  const focus = focusArea ? { ...extent(focusArea.devices), key: focusArea.id } : undefined;
 
   // Hints follow the selected device's area, else the first open puzzle.
   const hintArea =
@@ -173,25 +169,12 @@ export function MapScreen({ world }: Props) {
   const showEnding = !state.intro && progress.opened.includes(world.goal) && !progress.endingSeen;
 
   return (
-    <div className={`level map${panelOpen ? ' panel-open' : ''}`}>
+    <div className="level map">
       <header className="level-head">
         <h1>{t('ui.title')}</h1>
         <p className="map-progress" data-testid="progress">
           {t('ui.areasDone', { n: world.areas.filter((a) => progress.opened.includes(a.target)).length, total: world.areas.length })}
         </p>
-        <button
-          type="button"
-          className="hint-button"
-          onClick={() => {
-            if (steps === 0) openHint();
-            setPanelOpen(true);
-          }}
-        >
-          {t('ui.hint')}
-        </button>
-        <button type="button" className="notebook-button" onClick={() => setNotebookOpen(true)}>
-          {t('ui.notebook')}
-        </button>
         <button type="button" className="restart-button" onClick={restart}>
           {t('ui.restart')}
         </button>
@@ -201,10 +184,7 @@ export function MapScreen({ world }: Props) {
           scene={scene}
           entries={entries}
           selected={selected}
-          onSelectDevice={(id) => {
-            setSelected(id);
-            setPanelOpen(true);
-          }}
+          onSelectDevice={setSelected}
           onOctet={onOctet}
           onPaste={onPaste}
           runs={runs}
@@ -217,43 +197,37 @@ export function MapScreen({ world }: Props) {
           gateways={gateways}
           focus={focus}
         />
+        <ul className="toasts" role="status">
+          {state.events.map((e, i) => (
+            <li key={`${state.events.length}-${i}`}>{toast(e)}</li>
+          ))}
+        </ul>
       </div>
-      <aside className="level-side" inert={phone && !panelOpen}>
+      <aside className="level-side">
         <SettingsPanel
           scene={scene}
           device={selected}
           slots={selected && scene.network.devices.some((d) => d.id === selected) ? deviceSlots(scene, entries, selected) : []}
           onOctet={onOctet}
           onPaste={onPaste}
-          onClose={() => setPanelOpen(false)}
         />
         <RouteInfo device={selected} reach={selectedReach} />
-        <Hints hint={hintArea?.hint} opened={steps} onOpen={openHint} />
+        <Guide
+          world={world}
+          progress={progress}
+          examples={workingExamples(world, progress)}
+          hint={hintArea?.hint}
+          hintSteps={steps}
+          onOpenHint={openHint}
+          note={
+            state.intro ? (
+              <PikoNote key={state.intro} title={t(`weapon.${state.intro}`)} body={t(`intro.${state.intro}`)} onClose={closeIntro} />
+            ) : showEnding ? (
+              <PikoNote key="ending" title={t('ending.title')} body={t('ending.body')} onClose={closeEnding} />
+            ) : undefined
+          }
+        />
       </aside>
-      <ul className="toasts" role="status">
-        {state.events.map((e, i) => (
-          <li key={`${state.events.length}-${i}`}>{toast(e)}</li>
-        ))}
-      </ul>
-      {state.intro && <Dialog title={t(`weapon.${state.intro}`)} body={t(`intro.${state.intro}`)} onClose={closeIntro} />}
-      {notebookOpen && (
-        <Notebook world={world} progress={progress} examples={workingExamples(world, progress)} onClose={() => setNotebookOpen(false)} />
-      )}
-      {showEnding && <Dialog title={t('ending.title')} body={t('ending.body')} onClose={closeEnding} />}
     </div>
   );
-}
-
-/** True at phone widths, where the side panel is a drawer. */
-function usePhone(): boolean {
-  const query = '(max-width: 767px)';
-  const [phone, setPhone] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(query).matches);
-  useEffect(() => {
-    if (typeof matchMedia === 'undefined') return;
-    const m = matchMedia(query);
-    const on = () => setPhone(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, []);
-  return phone;
 }

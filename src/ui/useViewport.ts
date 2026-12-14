@@ -14,8 +14,33 @@ const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
 /** Largest area shown at zoom 1, in board units: a bigger map is explored by panning. */
 export const MAX_VIEW = { w: 1300, h: 860 };
-/** The same for a portrait (phone) board: narrow and tall, so devices stay big enough to tap. */
-export const MAX_VIEW_PORTRAIT = { w: 560, h: 1000 };
+/** The width shown on a portrait (phone) board, so devices stay big enough to tap. */
+const PORTRAIT_W = 560;
+/** Below this width the board is a phone's, drawn top to bottom whatever its height. */
+const PHONE_W = 560;
+
+/**
+ * How a board of this size on screen is drawn: wide boards show up to MAX_VIEW; tall or phone-narrow
+ * ones are drawn top to bottom, PORTRAIT_W wide and as tall as the board's own shape allows.
+ */
+export function viewLimit(width: number, height: number): { portrait: boolean; max: { w: number; h: number } } {
+  const portrait = height > width * 1.2 || (width > 0 && width < PHONE_W);
+  if (!portrait || width <= 0) return { portrait, max: MAX_VIEW };
+  return { portrait, max: { w: PORTRAIT_W, h: (PORTRAIT_W * height) / width } };
+}
+
+/**
+ * Where to centre the view to show an area: its centre when it fits, else its start (top or left) with
+ * `margin` to spare, so the area's first devices and their bubbles are in sight.
+ */
+export function focusPoint(
+  box: { minX: number; minY: number; maxX: number; maxY: number },
+  view: { w: number; h: number },
+  margin: number,
+): { x: number; y: number } {
+  const along = (min: number, max: number, size: number) => (max - min + 2 * margin > size ? min - margin + size / 2 : (min + max) / 2);
+  return { x: along(box.minX, box.maxX, view.w), y: along(box.minY, box.maxY, view.h) };
+}
 
 /**
  * Pan and zoom over a base box: the wheel zooms, one pointer drags, two pointers pinch.
