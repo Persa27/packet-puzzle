@@ -83,7 +83,10 @@ describe('the map screen', () => {
     const u = await play();
     await u.click(screen.getByRole('button', { name: /^プリンター（/ }));
     const reason = settle(world, initialProgress(world)).reach.get('printer')!.result.failure!.reason;
-    expect(screen.getByRole('region', { name: '経路' }).textContent).toContain(t(`failure.${reason}`));
+    const route = screen.getByRole('region', { name: '経路' }).textContent;
+    expect(route).toContain(t(`failure.${reason}`));
+    // Marked with a sign, not only with red.
+    expect(route).toContain('✕');
   });
 
   it('shows the ending once', async () => {
@@ -94,6 +97,17 @@ describe('the map screen', () => {
     cleanup();
     await play();
     expect(screen.queryByRole('region', { name: 'ピコ' })).toBeNull();
+  });
+});
+
+describe('router settings', () => {
+  it('calls a router\'s way out its default route, not a default gateway', async () => {
+    const u = await play();
+    expect(screen.getAllByText('デフォルトルート').length).toBeGreaterThan(0);
+    await u.click(screen.getByRole('button', { name: /^ルーター1（/ }));
+    const panel = screen.getByRole('region', { name: '設定' });
+    expect(panel.textContent).toContain('デフォルトルート');
+    expect(panel.textContent).not.toContain('ゲートウェイ');
   });
 });
 
@@ -111,6 +125,20 @@ describe('the guide', () => {
     const first = screen.getByRole('region', { name: 'ピコのヒント' }).textContent;
     await u.click(screen.getByRole('button', { name: /^PC2（/ }));
     expect(screen.getByRole('region', { name: 'ピコのヒント' }).textContent).toBe(first);
+  });
+
+  it('says in one line what to do now', async () => {
+    const u = await play();
+    const guide = () => screen.getByRole('region', { name: 'ガイド' }).textContent;
+    expect(guide()).toContain('いまの目標：PC2 にパケットを届けよう');
+    await openHome(u);
+    expect(guide()).toContain('いまの目標：プリンター にパケットを届けよう');
+  });
+
+  it('opens the settings of the device whose bubble is being typed into', async () => {
+    const u = await play();
+    await u.click(screen.getAllByLabelText('PC2 の IP アドレス 第3オクテット')[0]!);
+    expect(screen.getByRole('region', { name: '設定' }).querySelector('h2')?.textContent).toBe('PC2');
   });
 
   it('is never hidden behind a closed drawer', async () => {

@@ -100,6 +100,8 @@ export const FAILURE_CODES = [
   'DEST_NO_IP',
   'NO_DNS',
   'DNS_UNREACHABLE',
+  /** the DNS address is reached, but that device answers no DNS questions */
+  'NOT_DNS_SERVER',
   'NAME_NOT_FOUND',
   /** the packet arrived, but at another device that has the same address */
   'ADDRESS_ELSEWHERE',

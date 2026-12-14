@@ -185,8 +185,11 @@
   .route-info { padding: 8px 12px; }
   .route-info h2 { display: none; }
   .level-side { padding: 10px 12px 16px; gap: 10px; border-top: 2px solid var(--line); }
-  /* The board's bubbles already hold every setting, so the phone keeps this space for the guide. */
-  .level-side > .panel { display: none; }
+  /* The board's bubbles already hold every setting; the panel comes back, with large boxes, once a device is picked. */
+  .level-side > .panel:not(.has-device) { display: none; }
+  .level-side > .panel { order: -1; padding: 12px; }
+  /* Full-size boxes for thumbs: the board's bubbles are drawn small on a phone. */
+  .slot .octet.is-editable { min-height: 36px; width: 3.4ch; font-size: 18px; }
 }
 
 /* ---------- Packets: an envelope that follows the route, again and again ---------- */
@@ -287,6 +290,8 @@
 .route-info h2 { font-size: 15px; margin: 0 0 6px; }
 .route-info p { margin: 0; }
 .route-info.is-open p { color: var(--accent); font-weight: 700; }
+.route-sign { font-weight: 800; color: var(--ng); }
+.route-info.is-open .route-sign { color: var(--ok); }
 .toasts { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; z-index: 30; pointer-events: none; }
 .toasts li { background: var(--surface); border: 2px solid var(--accent); border-radius: 999px; padding: 6px 16px; font-weight: 700; box-shadow: 0 6px 14px rgba(47, 56, 140, 0.15); animation: toast-in 220ms ease-out; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
@@ -303,6 +308,7 @@
 .guide-tabs button.is-current { color: var(--accent); border-bottom-color: var(--accent); }
 .guide-tabs button:hover { color: var(--accent); }
 .guide-none { margin: 0; color: var(--ink-soft); font-size: 14px; }
+.guide-goal { margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; background: #eef0fb; font-weight: 800; font-size: 15px; }
 .hints h2 { font-size: 15px; }
 /* Piko's message sits on top of the guide until the player says OK. */
 .piko-note { margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; background: #f6f4ff; border: 2px solid var(--accent); animation: piko-in 260ms ease-out; }

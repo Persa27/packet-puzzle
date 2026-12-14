@@ -45,6 +45,19 @@ describe('the MVP map', () => {
     expect(settle(world, p).reach.get(target)?.ok).toBe(false);
   });
 
+  it('tells a DNS address that is not a DNS server apart from one that cannot be reached', () => {
+    let p = replay();
+    const dns = world.misconceptions.find((m) => m.area === 'names')!.inputs[0]!;
+    dns.octets.forEach((o, i) => (p = typeOctet(world, p, dns.slot, i, String(o))));
+    expect(settle(world, p).reach.get('shop')?.result.failure?.reason).toBe('NOT_DNS_SERVER');
+  });
+
+  it('names servers only under domains reserved for examples (RFC 2606)', () => {
+    const names = world.network.devices.flatMap((d) => [d.hostname, ...Object.keys(d.dnsRecords ?? {})]).filter(Boolean) as string[];
+    expect(names.length).toBeGreaterThan(0);
+    for (const n of names) expect(n, n).toMatch(/\.(example|test)$/);
+  });
+
   it('has a name and hints for every area, and text for weapons and the ending', () => {
     for (const a of world.areas) {
       for (const key of [a.name, a.hint.where, a.hint.concept, a.hint.action]) expect(ja[key], key).toBeTruthy();

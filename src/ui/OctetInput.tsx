@@ -16,7 +16,7 @@ interface Props {
 
 /**
  * An address as 4 octet boxes. Fixed octets are plain text; editable ones are number inputs.
- * A dot or a third digit moves on to the next editable box.
+ * A dot, Enter or a third digit moves on to the next editable box. The keyboard asked for has a dot key.
  */
 export function OctetInput({ label, texts, editable, onChange, onPaste }: Props) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
@@ -44,7 +44,8 @@ export function OctetInput({ label, texts, editable, onChange, onPaste }: Props)
                 }}
                 className="octet is-editable"
                 type="text"
-                inputMode="numeric"
+                inputMode="decimal"
+                enterKeyHint="next"
                 autoComplete="off"
                 maxLength={3}
                 value={text}
@@ -59,6 +60,11 @@ export function OctetInput({ label, texts, editable, onChange, onPaste }: Props)
                   }
                   onChange(i, v);
                   if (/^\d{3}$/.test(v)) focusAfter(i);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  focusAfter(i);
                 }}
                 onPaste={(e) => {
                   const pasted = e.clipboardData.getData('text');

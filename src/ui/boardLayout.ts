@@ -2,7 +2,7 @@ import type { GatewayLink } from '../game/gateway';
 import type { Scene } from '../game/scene';
 import { bubbleInfo, type BubbleBlock } from '../game/slots';
 import type { Entries } from '../game/state';
-import { deviceName, t } from '../i18n';
+import { deviceName, fieldLabel, t } from '../i18n';
 
 /**
  * Where the board's text goes. Devices stay where the map puts them; speech bubbles, gateway labels and
@@ -94,7 +94,7 @@ export function bubbleSize(blocks: BubbleBlock[], titled: boolean): { w: number;
     if (titled) h += TITLE_H;
     h += b.lines.length * LINE_H;
     for (const line of b.lines) {
-      const label = textWidth(t(`bubble.${line.slot.field}`), 14);
+      const label = textWidth(fieldLabel(line.slot.field, titled, 'bubble'), 14);
       const value = line.input ? 180 : textWidth(line.value ?? t('bubble.unset'), 14);
       w = Math.max(w, label + value + 56);
     }

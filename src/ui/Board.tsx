@@ -4,7 +4,7 @@ import type { Scene } from '../game/scene';
 import { deviceNetworks, networkColors } from '../game/subnets';
 import { bubbleInfo, type BubbleBlock, type BubbleLine } from '../game/slots';
 import { LEG_MS, packetAt, runDuration, type PacketRun } from '../game/packet';
-import { deviceName, t } from '../i18n';
+import { deviceName, fieldLabel, t } from '../i18n';
 import type { Device, SlotRef } from '../sim/types';
 import type { GatewayLink } from '../game/gateway';
 import { bubbleRect, boxWidth, gatewayShape, planBoard, type Bow, type Side } from './boardLayout';
@@ -40,7 +40,7 @@ interface Props {
   gateways?: GatewayLink[];
   /** when `key` changes, the view eases to centre on (x, y) */
   /** the area to bring into view when its key changes: the box around its devices */
-  focus?: { minX: number; minY: number; maxX: number; maxY: number; key: string };
+  focus?: { minX: number; minY: number; maxX: number; maxY: number; target?: { x: number; y: number }; key: string };
 }
 
 /** The key of a link between two devices, the same whichever end comes first. */
@@ -127,7 +127,8 @@ export function Board({
   useEffect(() => {
     if (focus && focusKey !== undefined) {
       const box = transpose ? { minX: focus.minY, minY: focus.minX, maxX: focus.maxY, maxY: focus.maxX } : focus;
-      const p = focusPoint(box, viewMax, FOCUS_MARGIN);
+      const target = focus.target && (transpose ? { x: focus.target.y, y: focus.target.x } : focus.target);
+      const p = focusPoint(box, viewMax, FOCUS_MARGIN, target);
       focusRef.current(p.x, p.y);
     }
     // Only a new key, or the board turning on its side, moves the view; the box itself may be recomputed on every render.
@@ -191,6 +192,7 @@ export function Board({
           <Bubble
             key={d.id}
             device={d}
+            onPick={onSelectDevice}
             blocks={blocks}
             x={p.x}
             y={p.y}
@@ -304,6 +306,8 @@ function GatewayArrow({ link, pos, bow, along }: GatewayArrowProps) {
 
 interface BubbleProps {
   device: Device;
+  /** typing into the bubble picks its device, so the settings panel shows it in full size */
+  onPick: (id: string) => void;
   blocks: BubbleBlock[];
   x: number;
   y: number;
@@ -323,7 +327,7 @@ interface BubbleProps {
  * A gently floating speech bubble with the device's network settings. Typed fields show their octet boxes;
  * the eye button folds the bubble into a small button and back.
  */
-function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, onOctet, onPaste, faults, links, peers }: BubbleProps) {
+function Bubble({ device, onPick, blocks, x, y, side, index, color, folded, onToggle, onOctet, onPaste, faults, links, peers }: BubbleProps) {
   const name = deviceName(device.id, device.kind);
   const w = boxWidth(name);
   // The slot is a fixed size; the bubble sits against the side nearest the device, its tail pointing back.
@@ -350,7 +354,7 @@ function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, on
   };
   const accent = color ? { ['--bubble-accent' as string]: color } : {};
   return (
-    <foreignObject className="bubble-slot" data-bubble={device.id} x={box.x} y={box.y} width={box.w} height={box.h}>
+    <foreignObject className="bubble-slot" data-bubble={device.id} onFocus={() => onPick(device.id)} x={box.x} y={box.y} width={box.w} height={box.h}>
       <div className={`bubble-wrap side-${side}`}>
         {folded ? (
           <button type="button" className="bubble-eye is-folded" style={accent} aria-label={t('ui.bubbleShow', { name })} onClick={onToggle}>
@@ -368,6 +372,7 @@ function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, on
                   <BubbleRow
                     key={line.slot.field}
                     device={name}
+                    router={titled}
                     line={line}
                     onOctet={onOctet}
                     onPaste={onPaste}
@@ -391,14 +396,16 @@ function shownValue(line: BubbleLine): string {
 /** One line of a bubble: a label and either the value or the octet boxes to type it. */
 interface RowProps {
   device: string;
+  /** a router's (or the internet's) bubble, whose way out is a default route */
+  router: boolean;
   line: BubbleLine;
   onOctet: Props['onOctet'];
   onPaste: Props['onPaste'];
   fault: boolean;
 }
 
-function BubbleRow({ device, line, onOctet, onPaste, fault }: RowProps) {
-  const label = <span className="bubble-label">{t(`bubble.${line.slot.field}`)}</span>;
+function BubbleRow({ device, router, line, onOctet, onPaste, fault }: RowProps) {
+  const label = <span className="bubble-label">{fieldLabel(line.slot.field, router, 'bubble')}</span>;
   const { input } = line;
   const field = line.slot.field;
   // Only real settings carry octet boxes; a host name line never does.
@@ -408,7 +415,7 @@ function BubbleRow({ device, line, onOctet, onPaste, fault }: RowProps) {
       {label}
       {input && slot ? (
         <OctetInput
-          label={`${device} の ${t(`field.${line.slot.field}`)}`}
+          label={`${device} の ${fieldLabel(line.slot.field, router)}`}
           texts={input.texts}
           editable={input.editable}
           onChange={(i, text) => onOctet?.(slot, i, text)}

@@ -7,8 +7,8 @@
   --ink-soft: #6a70a8;
   --line: #c7d0f7;
   --accent: #7a5cff;
-  --ok: #19b46b;
-  --ng: #ef4f7a;
+  --ok: #11874d; /* 4.6:1 on white */
+  --ng: #d02a5c; /* 5.0:1 on white */
   --shadow: 0 8px 24px rgba(47, 56, 140, 0.12);
   --font: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Yu Gothic UI', system-ui, sans-serif;
 

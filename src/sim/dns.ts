@@ -14,7 +14,10 @@ export function resolveName(net: Network, from: string, name: string): { ip: str
   });
   const dnsIp = iface?.dns;
   if (dnsIp === undefined) return fail(from, 'NO_DNS', true);
-  if (!simulate(net, { from, to: dnsIp, protocol: 'dns' }).ok) return fail(from, 'DNS_UNREACHABLE', true);
+  const query = simulate(net, { from, to: dnsIp, protocol: 'dns' });
+  // Reached, but nothing there answers DNS: the address is not a DNS server's.
+  if (query.failure?.reason === 'PORT_CLOSED') return fail(from, 'NOT_DNS_SERVER', true);
+  if (!query.ok) return fail(from, 'DNS_UNREACHABLE', true);
   const server = net.devices.find((d) => d.interfaces.some((i) => i.ip === dnsIp));
   const ip = server?.dnsRecords?.[name];
   if (ip === undefined) return fail(server?.id ?? from, 'NAME_NOT_FOUND', false);

@@ -13,6 +13,8 @@ interface Props {
   hint: Hint | undefined;
   hintSteps: number;
   onOpenHint: () => void;
+  /** what to do now, in one line */
+  goal?: string;
   /** Piko's latest message, shown on top until dismissed */
   note?: ReactNode;
 }
@@ -23,7 +25,7 @@ type Tab = 'hint' | 'notebook';
  * The guide: always on screen beside the board (below it on phones), so hints, the review notebook and
  * Piko's messages never cover what the player was looking at.
  */
-export function Guide({ world, progress, examples, hint, hintSteps, onOpenHint, note }: Props) {
+export function Guide({ world, progress, examples, hint, hintSteps, onOpenHint, goal, note }: Props) {
   const [tab, setTab] = useState<Tab>('hint');
   const [page, setPage] = useState<Concept>('ip');
   const tabs: { id: Tab; label: string }[] = [
@@ -33,6 +35,7 @@ export function Guide({ world, progress, examples, hint, hintSteps, onOpenHint, 
   return (
     <section className="guide" aria-label={t('ui.guide')}>
       {note}
+      {goal && <p className="guide-goal">{goal}</p>}
       <div className="guide-tabs" role="tablist" aria-label={t('ui.guide')}>
         {tabs.map((x) => (
           <button

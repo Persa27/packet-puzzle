@@ -30,16 +30,18 @@ export function viewLimit(width: number, height: number): { portrait: boolean; m
 }
 
 /**
- * Where to centre the view to show an area: its centre when it fits, else its start (top or left) with
- * `margin` to spare, so the area's first devices and their bubbles are in sight.
+ * Where to centre the view to show an area: its centre when it fits. When it does not, the target (the
+ * device the player has to reach) if given, else the area's start (top or left) with `margin` to spare.
  */
 export function focusPoint(
   box: { minX: number; minY: number; maxX: number; maxY: number },
   view: { w: number; h: number },
   margin: number,
+  target?: { x: number; y: number },
 ): { x: number; y: number } {
-  const along = (min: number, max: number, size: number) => (max - min + 2 * margin > size ? min - margin + size / 2 : (min + max) / 2);
-  return { x: along(box.minX, box.maxX, view.w), y: along(box.minY, box.maxY, view.h) };
+  const along = (min: number, max: number, size: number, aim: number | undefined) =>
+    max - min + 2 * margin <= size ? (min + max) / 2 : (aim ?? min - margin + size / 2);
+  return { x: along(box.minX, box.maxX, view.w, target?.x), y: along(box.minY, box.maxY, view.h, target?.y) };
 }
 
 /**

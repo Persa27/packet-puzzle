@@ -150,12 +150,13 @@ export function MapScreen({ world }: Props) {
     return [{ from, dx: ((b.x - a.x) / len) * FOG_LEN, dy: ((b.y - a.y) / len) * FOG_LEN }];
   });
   const focusArea = world.areas.find((a) => a.id === state.focus);
-  const focus = focusArea ? { ...extent(focusArea.devices), key: focusArea.id } : undefined;
+  const focus = focusArea ? { ...extent(focusArea.devices), target: world.layout[focusArea.target], key: focusArea.id } : undefined;
 
   // Hints follow the selected device's area, else the first open puzzle.
   const hintArea =
     world.areas.find((a) => selected !== null && a.devices.includes(selected) && revealed.includes(a.id)) ??
     shownAreas.find((a) => !progress.opened.includes(a.target));
+  const goalArea = shownAreas.find((a) => !progress.opened.includes(a.target));
   const steps = hintArea ? (hintSteps[hintArea.id] ?? 0) : 0;
   const openHint = () => hintArea && setHintSteps((h) => ({ ...h, [hintArea.id]: Math.min(3, (h[hintArea.id] ?? 0) + 1) }));
 
@@ -219,6 +220,7 @@ export function MapScreen({ world }: Props) {
           hint={hintArea?.hint}
           hintSteps={steps}
           onOpenHint={openHint}
+          goal={goalArea ? t('ui.goal', { name: name(goalArea.target) }) : undefined}
           note={
             state.intro ? (
               <PikoNote key={state.intro} title={t(`weapon.${state.intro}`)} body={t(`intro.${state.intro}`)} onClose={closeIntro} />

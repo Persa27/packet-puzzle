@@ -33,3 +33,15 @@ describe('focusPoint', () => {
     expect(focusPoint({ minX: 0, minY: 0, maxX: 2000, maxY: 100 }, { w: 1000, h: 800 }, 100).x).toBe(400);
   });
 });
+
+describe('focusPoint with a target', () => {
+  it('centres on the target when the area does not fit, so the first thing to do is in sight', () => {
+    const box = { minX: 0, minY: 0, maxX: 400, maxY: 1000 };
+    expect(focusPoint(box, { w: 560, h: 600 }, 100, { x: 300, y: 700 })).toEqual({ x: 300, y: 700 });
+  });
+
+  it('still centres an area that fits, whatever the target', () => {
+    const box = { minX: 0, minY: 0, maxX: 400, maxY: 400 };
+    expect(focusPoint(box, { w: 1300, h: 900 }, 100, { x: 0, y: 0 })).toEqual({ x: 200, y: 200 });
+  });
+});

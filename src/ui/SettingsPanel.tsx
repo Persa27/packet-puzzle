@@ -1,7 +1,7 @@
 import type { Scene } from '../game/scene';
 import type { SlotView } from '../game/slots';
 import type { SlotRef } from '../sim/types';
-import { deviceName, t } from '../i18n';
+import { deviceName, fieldLabel, t } from '../i18n';
 import { OctetInput } from './OctetInput';
 
 interface Props {
@@ -19,7 +19,7 @@ export function SettingsPanel({ scene, device, slots, onOctet, onPaste }: Props)
   const multiIface = (d?.interfaces.length ?? 0) > 1;
   const name = d ? deviceName(d.id, d.kind) : '';
   return (
-    <section className="panel" aria-label={t('ui.settings')}>
+    <section className={d ? 'panel has-device' : 'panel'} aria-label={t('ui.settings')}>
       <header className="panel-head">
         <h2>{d ? name : t('ui.settings')}</h2>
       </header>
@@ -27,7 +27,7 @@ export function SettingsPanel({ scene, device, slots, onOctet, onPaste }: Props)
       {d && slots.length === 0 && <p className="panel-note">{t('ui.noSlots')}</p>}
       <ul className="slots">
         {slots.map((s) => {
-          const label = t(`field.${s.ref.field}`);
+          const label = fieldLabel(s.ref.field, d?.kind === 'router' || d?.kind === 'internet');
           const shown = s.ref.field === 'dhcp' && s.value === 'on' ? 'ON' : (s.value ?? t('ui.empty'));
           return (
             <li key={slotId(s.ref)} className={`slot${s.input ? ' is-input' : ' is-fixed'}`} data-field={s.ref.field}>

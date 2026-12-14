@@ -68,10 +68,10 @@ export const world: World = {
         kind: 'server',
         interfaces: [{ id: 'eth0', ip: '198.51.100.53', mask: M, gateway: '198.51.100.1' }],
         services: [{ protocol: 'dns', port: 53 }],
-        dnsRecords: { 'shop.example': '198.51.100.80', 'center.oz': '192.0.2.10' },
+        dnsRecords: { 'shop.example': '198.51.100.80', 'center.example': '192.0.2.10' },
       },
       { id: 'shop', kind: 'server', hostname: 'shop.example', interfaces: [{ id: 'eth0', ip: '198.51.100.80', mask: M, gateway: '198.51.100.1' }] },
-      { id: 'oz', kind: 'server', hostname: 'center.oz', interfaces: [{ id: 'eth0', ip: '192.0.2.10', mask: M, gateway: '192.0.2.1' }] },
+      { id: 'oz', kind: 'server', hostname: 'center.example', interfaces: [{ id: 'eth0', ip: '192.0.2.10', mask: M, gateway: '192.0.2.1' }] },
     ],
     links: [
       link('home:eth0', 'sw1:p1'),
