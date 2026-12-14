@@ -190,7 +190,6 @@ export const ja: Record<string, string> = {
   'note.dns.why': 'ふだん相手は名前（shop.example など）で呼ぶけれど、パケットが届けられるのは IP アドレスだけ。名前を住所に変えてくれる電話帳が DNS サーバーだよ',
   'note.dns.what': '名前を調べてくれる DNS サーバーの IP アドレス。名前で呼びたい相手そのものの住所ではないので注意',
   'ui.route': '経路',
-  'ui.routePick': '機器を選ぶと、パケットが届くかどうかが表示されます',
   'ui.routeNone': 'ここは出発点か、パケットの行き先ではない機器だよ',
   'ui.routeOpen': '開通中',
   'ui.restart': '最初からやり直す',

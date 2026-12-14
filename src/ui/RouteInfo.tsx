@@ -7,13 +7,14 @@ interface Props {
   reach: Reach | undefined;
 }
 
-/** Whether a packet gets to the selected device, and if not, why. */
+/** Whether a packet gets to the selected device, and if not, why. Shown only once a device is picked. */
 export function RouteInfo({ device, reach }: Props) {
   let text: string;
   let ok = false;
   let sign = '';
-  if (!device) text = t('ui.routePick');
-  else if (!reach) text = t('ui.routeNone');
+  // Nothing to say before a device is picked; the space goes to the guide.
+  if (!device) return null;
+  if (!reach) text = t('ui.routeNone');
   else if (reach.ok) {
     ok = true;
     sign = '✓';

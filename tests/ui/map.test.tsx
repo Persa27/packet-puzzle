@@ -79,6 +79,12 @@ describe('the map screen', () => {
     expect(JSON.parse(localStorage.getItem(SAVE_KEY)!).weapons).toEqual(['gateway']);
   });
 
+  it('shows no route box until a device is picked, to leave room for the guide', async () => {
+    await play();
+    expect(screen.queryByRole('region', { name: '経路' })).toBeNull();
+    expect(document.body.textContent).not.toContain('パケットが届くかどうか');
+  });
+
   it('explains why a selected device is not reached', async () => {
     const u = await play();
     await u.click(screen.getByRole('button', { name: /^プリンター（/ }));
