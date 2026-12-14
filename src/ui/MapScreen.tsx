@@ -140,10 +140,7 @@ export function MapScreen({ world }: Props) {
     return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, top: Math.min(...ys) };
   };
   const shownAreas = world.areas.filter((a) => revealed.includes(a.id));
-  const areaLabels = shownAreas.map((a) => {
-    const c = centre(a.devices);
-    return { name: t(a.name), x: c.x, y: c.top - 70 };
-  });
+  const areas = shownAreas.map((a) => ({ name: a.name, devices: a.devices }));
   const visible = visibleDevices(world, progress);
   const fogLinks = world.network.links.flatMap((l) => {
     const [from, to] = visible.has(l.a.device) && !visible.has(l.b.device) ? [l.a.device, l.b.device] : visible.has(l.b.device) && !visible.has(l.a.device) ? [l.b.device, l.a.device] : [];
@@ -209,7 +206,7 @@ export function MapScreen({ world }: Props) {
           offline={offline}
           opened={opened}
           liveLinks={liveLinks}
-          areaLabels={areaLabels}
+          areas={areas}
           fogLinks={fogLinks}
           gateways={gateways}
           focus={focus}

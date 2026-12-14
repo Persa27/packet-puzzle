@@ -7,6 +7,7 @@ import { LEG_MS, packetAt, runDuration, type PacketRun } from '../game/packet';
 import { deviceName, t } from '../i18n';
 import type { Device, SlotRef } from '../sim/types';
 import type { GatewayLink } from '../game/gateway';
+import { bubbleRect, boxWidth, gatewayShape, planBoard, type Bow, type Side } from './boardLayout';
 import { OctetInput } from './OctetInput';
 import { MAX_VIEW, MAX_VIEW_PORTRAIT, useViewport } from './useViewport';
 
@@ -32,7 +33,8 @@ interface Props {
   opened?: ReadonlySet<string>;
   /** links packets are flowing over now, keyed by linkKey */
   liveLinks?: ReadonlySet<string>;
-  areaLabels?: { name: string; x: number; y: number }[];
+  /** revealed areas: their names (i18n keys) and devices */
+  areas?: { name: string; devices: string[] }[];
   /** short faded stubs toward hidden devices */
   fogLinks?: { from: string; dx: number; dy: number }[];
   gateways?: GatewayLink[];
@@ -43,19 +45,11 @@ interface Props {
 /** The key of a link between two devices, the same whichever end comes first. */
 export const linkKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
-const PAD = 90;
-/** Room for the speech bubbles: above the devices, or to their right when the board is drawn vertically. */
+/** The slot a bubble is drawn in: wide enough for any bubble; taller ones overflow it evenly. */
 const BUBBLE_W = 240;
 const BUBBLE_H = 180;
 /** How many legs the NAT tag stays up after the packet passes the router. */
 const NAT_LEGS = 2.2;
-
-/** Rough text width for the device box: full-width characters are wider than ASCII. */
-function boxWidth(name: string): number {
-  let w = 0;
-  for (const ch of name) w += ch.charCodeAt(0) > 0xff ? 15 : 9.5;
-  return Math.max(68, Math.round(w) + 26);
-}
 
 /** True when the element is taller than wide (phone portrait). Tracks resizes where supported. */
 function usePortrait() {
@@ -84,7 +78,7 @@ export function Board({
   offline,
   opened,
   liveLinks,
-  areaLabels = [],
+  areas = [],
   fogLinks = [],
   gateways = [],
   focus,
@@ -102,23 +96,11 @@ export function Board({
   // Bubbles are shown by default; each has an eye button that folds it away and back.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const info = new Map(scene.network.devices.map((d) => [d.id, bubbleInfo(scene, entries, d.id)]));
-  // Horizontal boards alternate bubbles above and below, so neighbours never collide.
-  // Vertical boards (phone) put them all on the right, where there is room.
-  const sides = new Map<string, Side>();
-  scene.network.devices
-    // Sides come from every device that can have a bubble, so hiding one does not move the others.
-    .filter((d) => (info.get(d.id) ?? []).length > 0)
-    .sort((a, b) => (transpose ? pos(a.id).y - pos(b.id).y : pos(a.id).x - pos(b.id).x))
-    .forEach((d, i) => sides.set(d.id, transpose ? 'right' : i % 2 === 0 ? 'top' : 'bottom'));
-  // Room is kept even for folded bubbles, so the board does not jump when one is shown again.
-  const used = new Set(sides.values());
-
-  const points = scene.network.devices.map((d) => pos(d.id));
-  const across = used.has('top') || used.has('bottom') ? BUBBLE_W / 2 - PAD + 10 : 0;
-  const minX = Math.min(...points.map((p) => p.x)) - PAD - across;
-  const minY = Math.min(...points.map((p) => p.y)) - PAD - (used.has('top') ? BUBBLE_H - 50 : 0);
-  const maxX = Math.max(...points.map((p) => p.x)) + PAD + (used.has('right') ? BUBBLE_W - 20 : across);
-  const maxY = Math.max(...points.map((p) => p.y)) + PAD + (used.has('bottom') ? BUBBLE_H - 50 : 0);
+  // Bubbles, arrow labels and area names are placed so none covers another. Room is kept even for folded
+  // bubbles, so the board does not jump when one is shown again.
+  const plan = planBoard({ scene, entries, transpose, offline, gateways, areas, fog: fogLinks });
+  const sides = plan.sides;
+  const { x: minX, y: minY, w: boardW, h: boardH } = plan.bounds;
 
   const toggle = (id: string) =>
     setHidden((h) => {
@@ -130,7 +112,7 @@ export function Board({
 
   const nets = deviceNetworks(scene, entries);
   const colors = networkColors([...nets.values()].flat());
-  const viewport = useViewport({ x: minX, y: minY, w: maxX - minX, h: maxY - minY }, portrait ? MAX_VIEW_PORTRAIT : MAX_VIEW);
+  const viewport = useViewport({ x: minX, y: minY, w: boardW, h: boardH }, portrait ? MAX_VIEW_PORTRAIT : MAX_VIEW);
   const focusKey = focus?.key;
   const focusRef = useRef(viewport.focus);
   useEffect(() => {
@@ -153,14 +135,11 @@ export function Board({
           <path d="M0 0 L10 5 L0 10 z" className="gw-head" />
         </marker>
       </defs>
-      {areaLabels.map((a) => {
-        const p = transpose ? { x: a.y, y: a.x } : a;
-        return (
-          <text key={a.name} className="area-label" x={p.x} y={p.y} textAnchor="middle">
-            {a.name}
-          </text>
-        );
-      })}
+      {plan.areaLabels.map((a) => (
+        <text key={a.name} className="area-label" x={a.x} y={a.y} textAnchor="middle">
+          {a.name}
+        </text>
+      ))}
       {scene.network.links.map((l) => {
         const a = pos(l.a.device);
         const b = pos(l.b.device);
@@ -181,7 +160,7 @@ export function Board({
         );
       })}
       {gateways.map((g) => (
-        <GatewayArrow key={g.from} link={g} pos={pos} side={sides.get(g.from) ?? 'top'} />
+        <GatewayArrow key={g.from} link={g} pos={pos} bow={plan.bows.get(g.from) ?? 1} along={plan.alongs.get(g.from) ?? 0.5} />
       ))}
       {scene.network.devices.map((d) => (
         <DeviceNode
@@ -287,42 +266,17 @@ function DeviceNode({ device: d, pos: p, colors, selected, offline, opened, onSe
 interface GatewayArrowProps {
   link: GatewayLink;
   pos: (id: string) => { x: number; y: number };
-  side: Side;
+  bow: Bow;
+  along: number;
 }
 
 /** Where a device's gateway points: a curved arrow to the device that has that address, or a question mark. */
-function GatewayArrow({ link, pos, side }: GatewayArrowProps) {
-  const a = pos(link.from);
-  // Bow away from the bubble so the arrow stays visible.
-  const bow = side === 'top' ? 1 : -1;
-  let path: string;
-  let mid: { x: number; y: number };
-  let end: { x: number; y: number } | null = null;
-  if (link.state === 'self') {
-    const y = a.y + bow * 30;
-    path = `M ${a.x - 20} ${y} C ${a.x - 60} ${y + bow * 70}, ${a.x + 60} ${y + bow * 70}, ${a.x + 20} ${y}`;
-    mid = { x: a.x, y: y + bow * 62 };
-  } else if (link.to === null || link.state === 'nobody') {
-    const y = a.y + bow * 34;
-    end = { x: a.x + 70, y: y + bow * 30 };
-    path = `M ${a.x + 10} ${y} Q ${a.x + 40} ${y + bow * 40}, ${end.x} ${end.y}`;
-    mid = { x: a.x + 40, y: y + bow * 40 };
-  } else {
-    const b = pos(link.to);
-    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    // A normal to the straight line, turned to the side away from the bubble.
-    let nx = -(b.y - a.y) / len;
-    let ny = (b.x - a.x) / len;
-    if (ny * bow < 0 || (ny === 0 && nx * bow < 0)) [nx, ny] = [-nx, -ny];
-    const off = 26;
-    const c = { x: (a.x + b.x) / 2 + nx * 60, y: (a.y + b.y) / 2 + ny * 60 };
-    path = `M ${a.x + nx * off} ${a.y + ny * off} Q ${c.x} ${c.y}, ${b.x + nx * off} ${b.y + ny * off}`;
-    mid = { x: (a.x + b.x) / 4 + c.x / 2, y: (a.y + b.y) / 4 + c.y / 2 };
-  }
+function GatewayArrow({ link, pos, bow, along }: GatewayArrowProps) {
+  const { path, mid, end, label } = gatewayShape(link, pos, bow, along);
   return (
     <g data-gateway-from={link.from} data-gateway-state={link.state} className={`gw-arrow gw-${link.state}`}>
       <path d={path} markerEnd="url(#gw-head)" />
-      <text className="gw-label" x={mid.x} y={mid.y + bow * 20} textAnchor="middle">
+      <text className="gw-label" x={label.x} y={label.y} textAnchor="middle">
         {t(`gw.${link.state}`)}
       </text>
       {link.state === 'outside' && (
@@ -339,7 +293,7 @@ function GatewayArrow({ link, pos, side }: GatewayArrowProps) {
   );
 }
 
-type Side = 'top' | 'bottom' | 'right';
+
 
 interface BubbleProps {
   device: Device;
@@ -365,12 +319,16 @@ interface BubbleProps {
 function Bubble({ device, blocks, x, y, side, index, color, folded, onToggle, onOctet, onPaste, faults, links, peers }: BubbleProps) {
   const name = deviceName(device.id, device.kind);
   const w = boxWidth(name);
+  // The slot is a fixed size; the bubble sits against the side nearest the device, its tail pointing back.
+  const inner = bubbleRect({ x, y, w }, { w: BUBBLE_W, h: BUBBLE_H }, side);
   const box =
     side === 'top'
-      ? { x: x - BUBBLE_W / 2, y: y - 40 - BUBBLE_H, w: BUBBLE_W, h: BUBBLE_H }
+      ? { ...inner, y: inner.y + 12 }
       : side === 'bottom'
-        ? { x: x - BUBBLE_W / 2, y: y + 40, w: BUBBLE_W, h: BUBBLE_H }
-        : { x: x + w / 2 + 16, y: y - BUBBLE_H / 2, w: BUBBLE_W, h: BUBBLE_H };
+        ? { ...inner, y: inner.y - 12 }
+        : side === 'right'
+          ? { ...inner, x: inner.x - 12 }
+          : { ...inner, x: inner.x + 12 };
   const titled = device.kind === 'router' || device.kind === 'internet';
   // Router interfaces are inside/outside; an internet interface is named by the device it faces.
   const ifaceTitle = (iface: string) => {

@@ -48,6 +48,7 @@
 .bubble-wrap.side-top { flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 12px; }
 .bubble-wrap.side-bottom { flex-direction: column; justify-content: flex-start; align-items: center; padding-top: 12px; }
 .bubble-wrap.side-right { align-items: center; padding-left: 12px; }
+.bubble-wrap.side-left { align-items: center; justify-content: flex-end; padding-right: 12px; }
 .bubble {
   --bubble-accent: var(--line);
   position: relative;
@@ -79,6 +80,7 @@
 .side-top .bubble::after { left: calc(50% - 6px); bottom: -7px; transform: rotate(45deg); }
 .side-bottom .bubble::after { left: calc(50% - 6px); top: -7px; transform: rotate(225deg); }
 .side-right .bubble::after { left: -7px; top: calc(50% - 6px); transform: rotate(135deg); }
+.side-left .bubble::after { right: -7px; top: calc(50% - 6px); transform: rotate(-45deg); }
 .bubble-block + .bubble-block { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); }
 .bubble-iface { font-weight: 700; color: var(--ink-soft); font-size: 12.5px; }
 .bubble-line { display: flex; gap: 6px; align-items: baseline; padding: 1px 4px; border-radius: 7px; }

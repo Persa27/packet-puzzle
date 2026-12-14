@@ -42,7 +42,7 @@ describe('Board on the map', () => {
   });
 
   it('names areas and hints at hidden ones', () => {
-    const { container } = board({ areaLabels: [{ name: '家の LAN', x: 0, y: 0 }], fogLinks: [{ from: 'r1', dx: 80, dy: 0 }] });
+    const { container } = board({ areas: [{ name: 'area.home', devices: ['home', 'r1'] }], fogLinks: [{ from: 'r1', dx: 80, dy: 0 }] });
     expect(container.textContent).toContain('家の LAN');
     expect(container.querySelector('[data-fog="r1"]')!.textContent).toContain('？');
   });
