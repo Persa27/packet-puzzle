@@ -45,8 +45,11 @@ export function settle(world: World, start: Progress): { progress: Progress; eve
       if (!r.ok || p.opened.includes(r.device)) continue;
       p = { ...p, opened: [...p.opened, r.device] };
       events.push({ kind: 'opened', device: r.device });
-      const area = areaOf(world, r.device);
-      for (const next of area ? areaNeighbours(world, area) : []) {
+    }
+    // Every opened device shows the areas beside it, also those a newer map added after a save was made.
+    const openedAreas = new Set(p.opened.map((d) => areaOf(world, d)).filter((a): a is string => a !== undefined));
+    for (const area of openedAreas) {
+      for (const next of areaNeighbours(world, area)) {
         if (p.revealed.includes(next)) continue;
         p = { ...p, revealed: [...p.revealed, next] };
         events.push({ kind: 'revealed', area: next });

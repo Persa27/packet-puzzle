@@ -49,6 +49,17 @@ describe('settle', () => {
     expect(fixed.events).toEqual([]);
   });
 
+  it('reveals areas a newer map added next to devices an old save had already opened', () => {
+    const reached = settle(world, typePc2(start())).progress;
+    const area = world.areas.find((x) => x.devices.includes('pc2'))!.id;
+    const hidden = reached.revealed.filter((x) => x !== area && x !== 'home');
+    expect(hidden.length).toBeGreaterThan(0);
+    // An old save: pc2 opened, but the areas beside it were not on the map back then.
+    const old = { ...reached, revealed: reached.revealed.filter((x) => !hidden.includes(x)) };
+    const r = settle(world, old);
+    for (const h of hidden) expect(r.progress.revealed).toContain(h);
+  });
+
   it('waits for every device a weapon needs', () => {
     const w = { ...world, rewards: [{ weapon: 'gateway' as const, after: ['pc2', 'pc3'] }] };
     const r = settle(w, typePc2(settle(w, initialProgress(w)).progress));
