@@ -40,6 +40,8 @@ interface Props {
   gateways?: GatewayLink[];
   /** when `key` changes, the view eases to centre on (x, y) */
   /** the area to bring into view when its key changes: the box around its devices */
+  /** devices the player should set now, drawn so they stand out */
+  targets?: ReadonlySet<string>;
   focus?: { minX: number; minY: number; maxX: number; maxY: number; target?: { x: number; y: number }; key: string };
 }
 
@@ -87,6 +89,7 @@ export function Board({
   areas = [],
   fogLinks = [],
   gateways = [],
+  targets,
   focus,
 }: Props) {
   const [svgRef, { portrait, max: viewMax }] = usePortrait();
@@ -179,6 +182,7 @@ export function Board({
           selected={selected === d.id}
           offline={offline?.has(d.id) ?? false}
           opened={opened?.has(d.id) ?? false}
+          target={targets?.has(d.id) ?? false}
           onSelect={onSelectDevice}
         />
       ))}
@@ -222,10 +226,11 @@ interface NodeProps {
   selected: boolean;
   offline: boolean;
   opened: boolean;
+  target: boolean;
   onSelect: (id: string) => void;
 }
 
-function DeviceNode({ device: d, pos: p, colors, selected, offline, opened, onSelect }: NodeProps) {
+function DeviceNode({ device: d, pos: p, colors, selected, offline, opened, target, onSelect }: NodeProps) {
   const label = deviceName(d.id, d.kind);
   const name = label === t(`device.${d.kind}`) ? label : `${label}（${t(`device.${d.kind}`)}）`;
   const w = boxWidth(label);
@@ -237,7 +242,7 @@ function DeviceNode({ device: d, pos: p, colors, selected, offline, opened, onSe
       tabIndex={0}
       aria-label={name}
       aria-pressed={selected}
-      className={`board-device kind-${d.kind}${selected ? ' is-selected' : ''}${offline ? ' is-offline' : ''}${opened ? ' is-opened' : ''}`}
+      className={`board-device kind-${d.kind}${selected ? ' is-selected' : ''}${offline ? ' is-offline' : ''}${opened ? ' is-opened' : ''}${target ? ' is-target' : ''}`}
       transform={`translate(${p.x} ${p.y})`}
       onClick={() => onSelect(d.id)}
       onKeyDown={(e) => {
@@ -247,6 +252,17 @@ function DeviceNode({ device: d, pos: p, colors, selected, offline, opened, onSe
         }
       }}
     >
+      {target && (
+        <rect
+          className="target-ring"
+          x={-w / 2 - 13 - colors.length * 8}
+          y={-39 - colors.length * 8}
+          width={w + 26 + colors.length * 16}
+          height={78 + colors.length * 16}
+          rx={26 + colors.length * 8}
+          aria-hidden="true"
+        />
+      )}
       {colors.map((c, i) => {
         const g = 9 + i * 8;
         return (
@@ -261,6 +277,14 @@ function DeviceNode({ device: d, pos: p, colors, selected, offline, opened, onSe
         <text className="device-offline" y={46} textAnchor="middle">
           {t('ui.offline')}
         </text>
+      )}
+      {target && (
+        <g className="device-target" transform={`translate(${-w / 2} -26)`} aria-hidden="true">
+          <rect x={-22} y={-11} width={44} height={22} rx={11} />
+          <text y={4} textAnchor="middle">
+            {t('ui.targetBadge')}
+          </text>
+        </g>
       )}
       {opened && !offline && (
         <g className="device-opened" transform={`translate(${w / 2} -26)`} aria-hidden="true">

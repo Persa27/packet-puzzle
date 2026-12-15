@@ -16,7 +16,7 @@ export function initialProgress(world: World): Progress {
   const revealed = home ? [home, ...areaNeighbours(world, home)] : [];
   return {
     version: 1,
-    weapons: [],
+    weapons: [...(world.startWeapons ?? [])],
     entries: initialEntries(world.inputs),
     opened: [],
     revealed,
@@ -88,4 +88,10 @@ export function typeOctet(world: World, p: Progress, slot: SlotRef, index: numbe
 
 export function pasteInto(world: World, p: Progress, slot: SlotRef, index: number, text: string): Progress {
   return owned(p, slot) ? pasteOctets(world.inputs, p, slot, index, text) : p;
+}
+
+/** The areas the player has to open: those not already open when the map starts. */
+export function puzzleAreas(world: World): World['areas'] {
+  const atStart = settle(world, initialProgress(world)).progress.opened;
+  return world.areas.filter((a) => !atStart.includes(a.target));
 }

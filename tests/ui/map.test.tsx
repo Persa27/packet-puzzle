@@ -4,13 +4,16 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../../src/ui/App';
 import { deviceName, t } from '../../src/i18n';
-import { world } from '../../src/world/map';
 import { initialProgress, settle } from '../../src/world/progress';
-import { SAVE_KEY, saveProgress } from '../../src/world/save';
+import { saveProgress, stageSaveKey } from '../../src/world/save';
+import { stageById } from '../../src/world/stages';
 import { replay } from '../world/replay';
+
+const world = stageById('1')!.world;
 
 beforeEach(() => {
   localStorage.clear();
+  window.history.replaceState(null, '', '/');
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
 afterEach(() => {
@@ -20,11 +23,13 @@ afterEach(() => {
 
 const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 const progressText = () => screen.getByTestId('progress').textContent;
+const stageButton = (n: number) => screen.getByRole('button', { name: new RegExp(`^ステージ ${n}`) });
 
-async function play() {
+async function play(stage = 1) {
   const u = user();
+  window.history.replaceState(null, '', '/');
   render(<App />);
-  await u.click(screen.getByRole('button', { name: 'あそぶ' }));
+  await u.click(stageButton(stage));
   return u;
 }
 async function typeInto(u: ReturnType<typeof user>, label: string, text: string) {
@@ -36,15 +41,40 @@ async function openHome(u: ReturnType<typeof user>) {
   await typeInto(u, 'PC2 の IP アドレス 第3オクテット', '1');
   await typeInto(u, 'PC2 の IP アドレス 第4オクテット', '20');
 }
+const isTarget = (id: string) => document.querySelector(`[data-device="${id}"]`)!.classList.contains('is-target');
+
+describe('the home screen', () => {
+  it('lists the stages to pick, with no story', () => {
+    render(<App />);
+    expect(stageButton(1).textContent).toContain('同じネットワーク');
+    expect(stageButton(2).textContent).toContain('ルーターの向こう');
+    expect(stageButton(3).textContent).toContain('インターネットへ');
+    expect(document.body.textContent).not.toMatch(/ハッカー|ハック|ピコ/);
+  });
+
+  it('opens a stage straight from its link', () => {
+    window.history.replaceState(null, '', '/?stage=2');
+    render(<App />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('ルーターの向こう');
+  });
+
+  it('goes back to the list, and marks a cleared stage', async () => {
+    saveProgress(replay(world.solution, world), stageSaveKey('1'));
+    const u = await play(1);
+    await u.click(screen.getByRole('button', { name: 'ステージ選択' }));
+    expect(stageButton(1).textContent).toContain('クリア');
+    expect(stageButton(2).textContent).not.toContain('クリア');
+  });
+});
 
 describe('the map screen', () => {
   it('starts at home and opens PC2 once its address is typed', async () => {
     const u = await play();
     expect(screen.getAllByText('家の LAN').length).toBeGreaterThan(0);
-    expect(progressText()).toBe(`つながったエリア 0/${world.areas.length}`);
+    expect(progressText()).toBe(`つながったエリア 0/3`);
     await openHome(u);
     expect(screen.getByRole('status').textContent).toContain('PC2 に開通！');
-    expect(progressText()).toBe(`つながったエリア 1/${world.areas.length}`);
+    expect(progressText()).toBe(`つながったエリア 1/3`);
   });
 
   it('has no points and no shop', async () => {
@@ -54,29 +84,16 @@ describe('the map screen', () => {
     expect(screen.queryByRole('button', { name: 'ショップ' })).toBeNull();
   });
 
-  it('hands over the gateway once the home LAN is connected, and introduces it', async () => {
-    const u = await play();
-    expect(screen.queryAllByLabelText('ホーム PC の デフォルトゲートウェイ 第3オクテット')).toHaveLength(0);
-    await openHome(u);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    await typeInto(u, 'プリンター の IP アドレス 第3オクテット', '1');
-    expect(screen.getByRole('status').textContent).toContain('デフォルトゲートウェイ を手に入れた！');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    const piko = screen.getByRole('region', { name: 'ピコ' });
-    expect(piko.textContent).toContain('外へ出るときの出口');
-    expect(screen.getByRole('region', { name: 'ガイド' }).contains(piko)).toBe(true);
-    await u.click(screen.getByRole('button', { name: 'わかった' }));
-    expect(screen.queryByRole('region', { name: 'ピコ' })).toBeNull();
+  it('starts stage 2 with the gateway field, and keeps each stage\'s progress apart', async () => {
+    const u = await play(2);
     expect(screen.getAllByLabelText('ホーム PC の デフォルトゲートウェイ 第3オクテット').length).toBeGreaterThan(0);
-  });
-
-  it('keeps progress after a reload', async () => {
-    saveProgress({ ...settle(world, initialProgress(world)).progress, weapons: ['gateway'], introsSeen: ['gateway'] });
-    await play();
-    expect(screen.getAllByLabelText('ホーム PC の デフォルトゲートウェイ 第3オクテット').length).toBeGreaterThan(0);
+    await typeInto(u, 'ホーム PC の デフォルトゲートウェイ 第3オクテット', '1');
     cleanup();
-    await play();
-    expect(JSON.parse(localStorage.getItem(SAVE_KEY)!).weapons).toEqual(['gateway']);
+    await play(2);
+    expect((screen.getAllByLabelText('ホーム PC の デフォルトゲートウェイ 第3オクテット')[0] as HTMLInputElement).value).toBe('1');
+    cleanup();
+    await play(1);
+    expect(screen.queryAllByLabelText('ホーム PC の デフォルトゲートウェイ 第3オクテット')).toHaveLength(0);
   });
 
   it('shows no route box until a device is picked, to leave room for the guide', async () => {
@@ -85,12 +102,19 @@ describe('the map screen', () => {
     expect(document.body.textContent).not.toContain('パケットが届くかどうか');
   });
 
-  it('shows no settings panel until a device is picked', async () => {
+  it('shows no separate settings panel: the settings stay on the board', async () => {
     const u = await play();
-    expect(screen.queryByRole('region', { name: '設定' })).toBeNull();
-    expect(document.body.textContent).not.toContain('設定が表示されます');
     await u.click(screen.getByRole('button', { name: /^PC2（/ }));
-    expect(screen.getByRole('region', { name: '設定' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: '設定' })).toBeNull();
+  });
+
+  it('makes the devices to set now stand out', async () => {
+    const u = await play();
+    expect(isTarget('pc2')).toBe(true);
+    expect(isTarget('home')).toBe(false);
+    await openHome(u);
+    expect(isTarget('pc2')).toBe(false);
+    expect(isTarget('printer')).toBe(true);
   });
 
   it('explains why a selected device is not reached', async () => {
@@ -103,25 +127,25 @@ describe('the map screen', () => {
     expect(route).toContain('✕');
   });
 
-  it('shows the ending once', async () => {
-    saveProgress(replay());
-    const u = await play();
-    expect(screen.getByRole('region', { name: 'ピコ' }).textContent).toContain('とどいた！');
-    await u.click(screen.getByRole('button', { name: 'わかった' }));
-    cleanup();
+  it('says the stage is cleared and leads on to the next one', async () => {
+    saveProgress(replay(world.solution, world), stageSaveKey('1'));
+    const u = await play(1);
+    const guide = screen.getByRole('region', { name: 'ガイド' });
+    expect(guide.textContent).toContain('ステージクリア');
+    await u.click(screen.getByRole('button', { name: '次のステージへ' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('ルーターの向こう');
+  });
+
+  it('has no story character', async () => {
     await play();
-    expect(screen.queryByRole('region', { name: 'ピコ' })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/ピコ|ハッカー/);
   });
 });
 
 describe('router settings', () => {
   it('calls a router\'s way out its default route, not a default gateway', async () => {
-    const u = await play();
+    await play(3);
     expect(screen.getAllByText('デフォルトルート').length).toBeGreaterThan(0);
-    await u.click(screen.getByRole('button', { name: /^ルーター1（/ }));
-    const panel = screen.getByRole('region', { name: '設定' });
-    expect(panel.textContent).toContain('デフォルトルート');
-    expect(panel.textContent).not.toContain('ゲートウェイ');
   });
 });
 
@@ -129,16 +153,16 @@ describe('the guide', () => {
   it('shows the hints from the start, without a button to open them', async () => {
     await play();
     expect(screen.getByRole('tab', { name: 'ヒント' }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('region', { name: 'ピコのヒント' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'ヒント' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'ヒント' })).toBeNull();
   });
 
   it('keeps an opened hint step when another device is picked and picked back', async () => {
     const u = await play();
     await u.click(screen.getByRole('button', { name: 'ヒントを見る' }));
-    const first = screen.getByRole('region', { name: 'ピコのヒント' }).textContent;
+    const first = screen.getByRole('region', { name: 'ヒント' }).textContent;
     await u.click(screen.getByRole('button', { name: /^PC2（/ }));
-    expect(screen.getByRole('region', { name: 'ピコのヒント' }).textContent).toBe(first);
+    expect(screen.getByRole('region', { name: 'ヒント' }).textContent).toBe(first);
   });
 
   it('says in one line what to do now', async () => {
@@ -149,16 +173,16 @@ describe('the guide', () => {
     expect(guide()).toContain('いまの目標：プリンター にパケットを届けよう');
   });
 
-  it('opens the settings of the device whose bubble is being typed into', async () => {
+  it('picks the device whose bubble is being typed into', async () => {
     const u = await play();
     await u.click(screen.getAllByLabelText('PC2 の IP アドレス 第3オクテット')[0]!);
-    expect(screen.getByRole('region', { name: '設定' }).querySelector('h2')?.textContent).toBe('PC2');
+    expect(screen.getByRole('region', { name: '経路' })).toBeTruthy();
   });
 
   it('asks where the packet stops before showing the answer', async () => {
     const u = await play();
     for (const label of ['ヒントを見る', 'もう少し教えて', '答えを見る']) await u.click(screen.getByRole('button', { name: label }));
-    const hints = () => screen.getByRole('region', { name: 'ピコのヒント' }).textContent;
+    const hints = () => screen.getByRole('region', { name: 'ヒント' }).textContent;
     expect(hints()).toContain('どの機器で止まっている');
     expect(hints()).not.toContain(t('hint.home.action'));
     const at = settle(world, initialProgress(world)).reach.get('pc2')!.result.failure!.at;
@@ -172,9 +196,9 @@ describe('the guide', () => {
     const u = await play();
     for (const label of ['ヒントを見る', 'もう少し教えて', '答えを見る']) await u.click(screen.getByRole('button', { name: label }));
     const at = settle(world, initialProgress(world)).reach.get('pc2')!.result.failure!.at;
-    const other = at === 'r1' ? 'sw1' : 'r1';
+    const other = at === 'home' ? 'sw1' : 'home';
     await u.click(screen.getByRole('button', { name: new RegExp(`^${deviceName(other, world.network.devices.find((d) => d.id === other)!.kind)}（`) }));
-    const text = screen.getByRole('region', { name: 'ピコのヒント' }).textContent;
+    const text = screen.getByRole('region', { name: 'ヒント' }).textContent;
     expect(text).toContain('実は');
     expect(text).toContain(t('hint.home.action'));
   });
@@ -182,7 +206,7 @@ describe('the guide', () => {
   it('lets a player who has no idea see the answer anyway', async () => {
     const u = await play();
     for (const label of ['ヒントを見る', 'もう少し教えて', '答えを見る', 'わからない']) await u.click(screen.getByRole('button', { name: label }));
-    expect(screen.getByRole('region', { name: 'ピコのヒント' }).textContent).toContain(t('hint.home.action'));
+    expect(screen.getByRole('region', { name: 'ヒント' }).textContent).toContain(t('hint.home.action'));
   });
 
   it('is never hidden behind a closed drawer', async () => {

@@ -36,9 +36,9 @@ export function appendLog(log: PlayLog, entry: LogEntry, now: number): PlayLog {
   return { ...log, events: [...log.events, { at: Math.max(0, now - log.startedAt), ...entry }] };
 }
 
-export function loadLog(now: number): PlayLog {
+export function loadLog(now: number, key = LOG_KEY): PlayLog {
   try {
-    const raw = localStorage.getItem(LOG_KEY);
+    const raw = localStorage.getItem(key);
     const parsed = raw === null ? null : LogSchema.safeParse(JSON.parse(raw));
     return parsed?.success ? parsed.data : emptyLog(now);
   } catch {
@@ -46,17 +46,17 @@ export function loadLog(now: number): PlayLog {
   }
 }
 
-export function saveLog(log: PlayLog): void {
+export function saveLog(log: PlayLog, key = LOG_KEY): void {
   try {
-    localStorage.setItem(LOG_KEY, JSON.stringify(log));
+    localStorage.setItem(key, JSON.stringify(log));
   } catch {
     // quota or privacy mode: play on without a log
   }
 }
 
-export function clearLog(): void {
+export function clearLog(key = LOG_KEY): void {
   try {
-    localStorage.removeItem(LOG_KEY);
+    localStorage.removeItem(key);
   } catch {
     // nothing to clear
   }

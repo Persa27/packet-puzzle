@@ -1,33 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { gatewayLinks } from '../game/gateway';
 import { packetRun } from '../game/packet';
-import { deviceSlots } from '../game/slots';
 import { deviceName, t } from '../i18n';
 import type { SlotRef } from '../sim/types';
 import { workingExamples } from '../world/notes';
-import { appendLog, clearLog, emptyLog, loadLog, saveLog, summarize, type LogEntry } from '../world/playLog';
+import { appendLog, clearLog, emptyLog, loadLog, LOG_KEY, saveLog, summarize, type LogEntry } from '../world/playLog';
 import { reachability } from '../world/reach';
-import { initialProgress, pasteInto, settle, typeOctet, type GameEvent } from '../world/progress';
-import { clearProgress, loadProgress, saveProgress } from '../world/save';
-import { areaOf, simNetwork, visibleDevices, visibleScene } from '../world/scene';
+import { initialProgress, pasteInto, puzzleAreas, settle, typeOctet, type GameEvent } from '../world/progress';
+import { clearProgress, loadProgress, saveProgress, stageSaveKey } from '../world/save';
+import { simNetwork, startFocus, visibleDevices, visibleScene } from '../world/scene';
 import type { Progress, World } from '../world/schema';
-import type { WeaponId } from '../world/weapons';
+import type { Stage } from '../world/stages';
 import { Board, linkKey } from './Board';
 import { Guide } from './Guide';
-import { PikoNote } from './PikoNote';
 import { RouteInfo } from './RouteInfo';
-import { SettingsPanel } from './SettingsPanel';
 
 interface Props {
-  world: World;
+  stage: Stage;
+  /** back to the stage list */
+  onExit: () => void;
+  /** on to the next stage, if there is one */
+  onNext?: () => void;
 }
 
 interface State {
   progress: Progress;
   /** the latest events, newest last */
   events: GameEvent[];
-  /** a weapon whose introduction is showing */
-  intro: WeaponId | null;
   /** the area the view last moved to */
   focus: string | null;
 }
@@ -37,7 +36,8 @@ const TOAST_MS = 4000;
 const FOG_LEN = 70;
 
 function start(world: World, p: Progress): State {
-  return { progress: settle(world, p).progress, events: [], intro: null, focus: areaOf(world, world.origin) ?? null };
+  const progress = settle(world, p).progress;
+  return { progress, events: [], focus: startFocus(world, progress) };
 }
 
 /** The newest area revealed among the events, else the current focus. */
@@ -46,15 +46,13 @@ function nextFocus(events: GameEvent[], current: string | null): string | null {
   return last?.kind === 'revealed' ? last.area : current;
 }
 
-/** The first weapon among the events that has not been introduced yet. */
-function freshWeapon(events: GameEvent[], p: Progress): WeaponId | null {
-  const e = events.find((x) => x.kind === 'weapon' && !p.introsSeen.includes(x.weapon));
-  return e?.kind === 'weapon' ? e.weapon : null;
-}
-
-/** The one growing map: typing opens routes, connected areas hand over weapons that reach further. */
-export function MapScreen({ world }: Props) {
-  const [state, setState] = useState<State>(() => start(world, loadProgress(world)));
+/** One stage: typing opens routes, and the stage is cleared once every area is reached. */
+export function MapScreen({ stage, onExit, onNext }: Props) {
+  const world = stage.world;
+  const saveKey = stageSaveKey(stage.id);
+  const puzzles = useMemo(() => puzzleAreas(world), [world]);
+  const logKey = `${LOG_KEY}.stage${stage.id}`;
+  const [state, setState] = useState<State>(() => start(world, loadProgress(world, saveKey)));
   const { progress } = state;
   const [selected, setSelected] = useState<string | null>(null);
   const [hintSteps, setHintSteps] = useState<Record<string, number>>({});
@@ -65,13 +63,13 @@ export function MapScreen({ world }: Props) {
   /** keeps the hint on the area just guessed about, until another device is picked */
   const [pin, setPin] = useState<string | null>(null);
 
-  useEffect(() => saveProgress(progress), [progress]);
+  useEffect(() => saveProgress(progress, saveKey), [progress, saveKey]);
   // The play record for playtests (design 7.3), kept on this device only.
-  const [savedLog] = useState(() => loadLog(Date.now()));
+  const [savedLog] = useState(() => loadLog(Date.now(), logKey));
   const log = useRef(savedLog);
   const record = (entry: LogEntry) => {
     log.current = appendLog(log.current, entry, Date.now());
-    saveLog(log.current);
+    saveLog(log.current, logKey);
   };
   const loggedOpen = useRef(new Set(progress.opened));
   useEffect(() => {
@@ -80,13 +78,14 @@ export function MapScreen({ world }: Props) {
       loggedOpen.current.add(d);
       record({ kind: 'opened', device: d });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress.opened]);
   const exportRecord = () => {
     const body = JSON.stringify({ summary: summarize(world, log.current), events: log.current.events }, null, 2);
     const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'hello-packet-record.json';
+    a.download = `hello-packet-record-stage${stage.id}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -125,24 +124,20 @@ export function MapScreen({ world }: Props) {
         ...s,
         progress: r.progress,
         events: [...s.events, ...r.events].slice(-MAX_TOASTS),
-        intro: s.intro ?? freshWeapon(r.events, r.progress),
         focus: nextFocus(r.events, s.focus),
       };
     });
   const onOctet = (ref: SlotRef, index: number, text: string) => update((p) => typeOctet(world, p, ref, index, text));
   const onPaste = (ref: SlotRef, index: number, text: string) => update((p) => pasteInto(world, p, ref, index, text));
-  const closeIntro = () =>
-    setState((s) => (s.intro ? { ...s, intro: null, progress: { ...s.progress, introsSeen: [...s.progress.introsSeen, s.intro] } } : s));
-  const closeEnding = () => setState((s) => ({ ...s, progress: { ...s.progress, endingSeen: true } }));
   const restart = () => {
     if (!window.confirm(t('ui.restartConfirm'))) return;
-    clearProgress();
+    clearProgress(saveKey);
     setSelected(null);
     setHintSteps({});
     setAsking(null);
     setVerdicts({});
     setPin(null);
-    clearLog();
+    clearLog(logKey);
     log.current = emptyLog(Date.now());
     const fresh = start(world, initialProgress(world));
     loggedOpen.current = new Set(fresh.progress.opened);
@@ -248,14 +243,30 @@ export function MapScreen({ world }: Props) {
     const g = world.gimmicks.find((x) => x.when === e.device);
     return g?.effect.kind === 'powerOn' ? g.effect.devices.map((d) => t('ui.toastPowered', { name: name(d) })).join(' / ') : name(e.device);
   };
-  const showEnding = !state.intro && progress.opened.includes(world.goal) && !progress.endingSeen;
+  const cleared = world.areas.every((a) => progress.opened.includes(a.target));
+  // The devices to set now: those with a field to type in the area being worked on, and the one the
+  // packet for that area stops at, when it has a field to type in.
+  const typed = new Set(scene.inputs.map((i) => i.slot.device));
+  const targets = new Set<string>();
+  if (goalArea) {
+    for (const d of goalArea.devices) if (typed.has(d)) targets.add(d);
+    const slot = reach.get(goalArea.target)?.result.failure?.slot;
+    if (slot && typed.has(slot.device)) targets.add(slot.device);
+  }
 
   return (
     <div className="level map">
       <header className="level-head">
-        <h1>{t('ui.title')}</h1>
+        <button type="button" className="back-button" onClick={onExit}>
+          {t('ui.stageSelect')}
+        </button>
+        <h1>
+          <span className="level-num">{t('ui.stageNum', { n: stage.id })}</span>
+          {t(stage.title)}
+        </h1>
         <p className="map-progress" data-testid="progress">
-          {t('ui.areasDone', { n: world.areas.filter((a) => progress.opened.includes(a.target)).length, total: world.areas.length })}
+          <span className="map-progress-label">{t('ui.areasDoneLabel')} </span>
+          {t('ui.areasDoneCount', { n: puzzles.filter((a) => progress.opened.includes(a.target)).length, total: puzzles.length })}
         </p>
         <button type="button" className="restart-button" onClick={restart}>
           {t('ui.restart')}
@@ -278,6 +289,7 @@ export function MapScreen({ world }: Props) {
           fogLinks={fogLinks}
           gateways={gateways}
           focus={focus}
+          targets={targets}
         />
         <ul className="toasts" role="status">
           {state.events.map((e, i) => (
@@ -286,13 +298,6 @@ export function MapScreen({ world }: Props) {
         </ul>
       </div>
       <aside className="level-side">
-        <SettingsPanel
-          scene={scene}
-          device={selected}
-          slots={selected && scene.network.devices.some((d) => d.id === selected) ? deviceSlots(scene, entries, selected) : []}
-          onOctet={onOctet}
-          onPaste={onPaste}
-        />
         <RouteInfo device={selected} reach={selectedReach} />
         <Guide
           world={world}
@@ -305,12 +310,24 @@ export function MapScreen({ world }: Props) {
           onSkipGuess={skipGuess}
           verdict={hintArea ? verdicts[hintArea.id] : undefined}
           onExport={exportRecord}
+          lead={t(stage.lead)}
           goal={goalArea ? t('ui.goal', { name: name(goalArea.target) }) : undefined}
           note={
-            state.intro ? (
-              <PikoNote key={state.intro} title={t(`weapon.${state.intro}`)} body={t(`intro.${state.intro}`)} onClose={closeIntro} />
-            ) : showEnding ? (
-              <PikoNote key="ending" title={t('ending.title')} body={t('ending.body')} onClose={closeEnding} />
+            cleared ? (
+              <section className="stage-clear" aria-label={t('ui.stageClearTitle')}>
+                <h2>{t('ui.stageClearTitle')}</h2>
+                <p>{t(stage.clear)}</p>
+                <div className="stage-clear-actions">
+                  {onNext && (
+                    <button type="button" className="stage-next" onClick={onNext}>
+                      {t('ui.stageNext')}
+                    </button>
+                  )}
+                  <button type="button" onClick={onExit}>
+                    {t('ui.stageBack')}
+                  </button>
+                </div>
+              </section>
             ) : undefined
           }
         />

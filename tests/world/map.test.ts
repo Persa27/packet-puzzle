@@ -58,11 +58,11 @@ describe('the MVP map', () => {
     for (const n of names) expect(n, n).toMatch(/\.(example|test)$/);
   });
 
-  it('has a name and hints for every area, and text for weapons and the ending', () => {
+  it('has a name and hints for every area, and a name for each weapon', () => {
     for (const a of world.areas) {
       for (const key of [a.name, a.hint.where, a.hint.concept, a.hint.action]) expect(ja[key], key).toBeTruthy();
     }
-    for (const key of ['weapon.gateway', 'weapon.dns', 'intro.gateway', 'intro.dns', 'ending.title', 'ending.body']) expect(ja[key], key).toBeTruthy();
+    for (const key of ['weapon.gateway', 'weapon.dns']) expect(ja[key], key).toBeTruthy();
   });
 });
 

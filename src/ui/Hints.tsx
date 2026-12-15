@@ -21,7 +21,7 @@ const STEPS = [
 ] as const;
 
 /**
- * Piko's three-step hint (design 7.1): where to look, the idea behind it, then the answer and why. Before the
+ * The three-step hint (design 7.1): where to look, the idea behind it, then the answer and why. Before the
  * answer the player may be asked to tap where they think the packet stops (design 4.5).
  */
 export function Hints({ hint, opened, onOpen, asking = false, onSkip, verdict }: Props) {
@@ -29,7 +29,6 @@ export function Hints({ hint, opened, onOpen, asking = false, onSkip, verdict }:
   const next = STEPS[opened];
   return (
     <section className="hints" aria-label={t('ui.hintTitle')}>
-      <h2>{t('ui.hintTitle')}</h2>
       {opened === 0 && <p className="hints-intro">{t('ui.hintIntro')}</p>}
       <ol className="hint-steps">
         {STEPS.slice(0, opened).map((s) => (

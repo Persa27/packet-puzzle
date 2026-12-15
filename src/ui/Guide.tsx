@@ -19,9 +19,11 @@ interface Props {
   verdict?: string;
   /** writes out the play record (design 7.3) */
   onExport?: () => void;
+  /** what this stage is about, in one line */
+  lead?: string;
   /** what to do now, in one line */
   goal?: string;
-  /** Piko's latest message, shown on top until dismissed */
+  /** shown on top, such as the stage-cleared message */
   note?: ReactNode;
 }
 
@@ -29,9 +31,9 @@ type Tab = 'hint' | 'notebook';
 
 /**
  * The guide: always on screen beside the board (below it on phones), so hints, the review notebook and
- * Piko's messages never cover what the player was looking at.
+ * the stage-cleared message never cover what the player was looking at.
  */
-export function Guide({ world, progress, examples, hint, hintSteps, onOpenHint, asking, onSkipGuess, verdict, goal, note, onExport }: Props) {
+export function Guide({ world, progress, examples, hint, hintSteps, onOpenHint, asking, onSkipGuess, verdict, lead, goal, note, onExport }: Props) {
   const [tab, setTab] = useState<Tab>('hint');
   const [page, setPage] = useState<Concept>('ip');
   const tabs: { id: Tab; label: string }[] = [
@@ -41,6 +43,7 @@ export function Guide({ world, progress, examples, hint, hintSteps, onOpenHint, 
   return (
     <section className="guide" aria-label={t('ui.guide')}>
       {note}
+      {lead && !note && <p className="guide-lead">{lead}</p>}
       {goal && <p className="guide-goal">{goal}</p>}
       <div className="guide-tabs" role="tablist" aria-label={t('ui.guide')}>
         {tabs.map((x) => (

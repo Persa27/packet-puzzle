@@ -31,7 +31,8 @@ export function deviceSlots(scene: Scene, entries: Entries, device: string): Slo
       const ref: SlotRef = { device, iface: i.id, field };
       const input = findInput(scene.inputs, ref);
       const base = baseValue(i, field);
-      const always = d.kind === 'router' ? field === 'ip' || field === 'mask' : field === 'ip' || field === 'mask' || field === 'gateway';
+      const usable = scene.fields?.includes(field) ?? true;
+      const always = d.kind === 'router' ? field === 'ip' || field === 'mask' : usable && (field === 'ip' || field === 'mask' || field === 'gateway');
       if (!always && base === undefined && !input) continue;
       if (!input) {
         views.push({ ref, value: base, input: null });

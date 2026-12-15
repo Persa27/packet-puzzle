@@ -3,13 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../../src/ui/App';
-import { world } from '../../src/world/map';
 import { settle, typeOctet } from '../../src/world/progress';
-import { saveProgress } from '../../src/world/save';
+import { saveProgress, stageSaveKey } from '../../src/world/save';
+import { stageById } from '../../src/world/stages';
 import { replay } from '../world/replay';
+
+const stage = (id: string) => stageById(id)!.world;
+const cleared = (id: string) => saveProgress(replay(stage(id).solution, stage(id)), stageSaveKey(id));
 
 beforeEach(() => {
   localStorage.clear();
+  window.history.replaceState(null, '', '/');
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
 afterEach(() => {
@@ -19,10 +23,11 @@ afterEach(() => {
 
 const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
-async function play() {
+async function play(n = 1) {
   const u = user();
+  window.history.replaceState(null, '', '/');
   render(<App />);
-  await u.click(screen.getByRole('button', { name: 'あそぶ' }));
+  await u.click(screen.getByRole('button', { name: new RegExp(`^ステージ ${n}`) }));
   return u;
 }
 async function openNotebook(u: ReturnType<typeof user>) {
@@ -52,27 +57,38 @@ describe('the review notebook', () => {
     expect(book.textContent).not.toContain('ゲートウェイ');
   });
 
-  it('shows the values that worked on this map', async () => {
-    saveProgress({ ...replay(), introsSeen: ['gateway', 'dns'], endingSeen: true });
-    const u = await play();
+  it('shows the values that worked in the stage', async () => {
+    cleared('1');
+    const u = await play(1);
     const book = await openNotebook(u);
     expect(within(book).getByRole('tabpanel').textContent).toContain('PC2 → 192.168.1.20');
     await u.click(tab(book, 'サブネットマスク'));
     expect(within(book).getByRole('tabpanel').textContent).toContain('タブレット → 255.255.255.0');
+  });
+
+  it('shows the gateways and DNS servers that worked in the later stages', async () => {
+    cleared('2');
+    cleared('3');
+    let u = await play(2);
+    let book = await openNotebook(u);
     await u.click(tab(book, 'デフォルトゲートウェイ'));
     const gw = within(book).getByRole('tabpanel').textContent;
     expect(gw).toContain('ホーム PC → 192.168.1.1（ルーター1）');
     expect(gw).toContain('PC3 → 192.168.2.1（ルーター1）');
+    cleanup();
+    u = await play(3);
+    book = await openNotebook(u);
     await u.click(tab(book, 'DNS'));
     expect(within(book).getByRole('tabpanel').textContent).toContain('ホーム PC → 198.51.100.53（DNS サーバー）');
   });
 
   it('leaves out a value that does not work yet', async () => {
+    const world = stage('2');
     const gw = { device: 'home', iface: 'eth0', field: 'gateway' } as const;
     // The home PC's own address as its gateway: filled in, but pointing at itself.
-    const p = typeOctet(world, typeOctet(world, replay(world.solution.slice(0, 2)), gw, 2, '1'), gw, 3, '10');
-    saveProgress({ ...settle(world, p).progress, introsSeen: ['gateway'] });
-    const u = await play();
+    const p = typeOctet(world, typeOctet(world, replay([], world), gw, 2, '1'), gw, 3, '10');
+    saveProgress(settle(world, p).progress, stageSaveKey('2'));
+    const u = await play(2);
     const book = await openNotebook(u);
     await u.click(tab(book, 'デフォルトゲートウェイ'));
     expect(within(book).getByRole('tabpanel').textContent).not.toContain('→');
@@ -90,7 +106,7 @@ describe('the review notebook', () => {
     const book = await openNotebook(u);
     await u.click(tab(book, 'サブネットマスク'));
     await u.click(screen.getByRole('tab', { name: 'ヒント' }));
-    expect(screen.getByRole('region', { name: 'ピコのヒント' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'ヒント' })).toBeTruthy();
     const again = await openNotebook(u);
     expect(tab(again, 'サブネットマスク').getAttribute('aria-selected')).toBe('true');
   });

@@ -66,5 +66,13 @@ export function visibleScene(world: World, p: Progress): Scene {
     network,
     layout: world.layout,
     inputs: world.inputs.filter((i) => visible.has(i.slot.device) && owns(p, i.slot.field)),
+    // An empty gateway the player cannot set yet is only noise.
+    fields: ['ip', 'mask', ...p.weapons],
   };
+}
+
+/** Where the view starts: the first shown area still to open, else the starting device's area. */
+export function startFocus(world: World, p: Progress): string | null {
+  const open = world.areas.find((a) => p.revealed.includes(a.id) && !p.opened.includes(a.target));
+  return open?.id ?? areaOf(world, world.origin) ?? null;
 }

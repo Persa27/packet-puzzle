@@ -36,6 +36,8 @@ export const WorldSchema = z
     layout: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),
     areas: z.array(AreaSchema).min(1),
     origin: z.string(),
+    /** settings the player can use from the start */
+    startWeapons: z.array(WeaponSchema).optional(),
     offline: z.array(z.string()),
     inputs: z.array(InputSchema),
     gimmicks: z.array(GimmickSchema),

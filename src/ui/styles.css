@@ -1,16 +1,24 @@
-/* ---------- Level select ---------- */
+/* ---------- Home: the list of stages ---------- */
 .select { max-width: 720px; margin: 0 auto; padding: 48px 20px; }
 .select-head h1 { font-size: clamp(40px, 7vw, 64px); font-weight: 800; margin: 0; letter-spacing: -0.01em; }
-.subtitle { margin: 12px 0 40px; color: var(--ink-soft); line-height: 1.7; max-width: 60ch; }
-.select h2 { font-size: 18px; margin: 0 0 12px; }
-.select-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
-.select-item {
-  width: 100%; display: flex; gap: 16px; align-items: baseline; text-align: left;
+.subtitle { margin: 12px 0 32px; color: var(--ink-soft); line-height: 1.7; max-width: 60ch; }
+.stage-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; counter-reset: none; }
+.stage-card {
+  width: 100%; display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'num title status' 'num lead lead';
+  column-gap: 16px; row-gap: 4px; align-items: baseline; text-align: left; font: inherit; color: var(--ink);
   padding: 16px 20px; border: 2px solid var(--line); border-radius: 18px; background: var(--surface); cursor: pointer;
 }
-.select-item:hover { border-color: var(--accent); }
-.select-chapter { color: var(--ink-soft); font-size: 14px; min-width: 3em; }
-.select-title { font-weight: 700; font-size: 18px; }
+.stage-card:hover, .stage-card:focus-visible { border-color: var(--accent); outline: none; }
+.stage-num { grid-area: num; font-weight: 800; color: var(--accent); font-size: 14px; white-space: nowrap; }
+.stage-title { grid-area: title; font-weight: 800; font-size: 19px; }
+.stage-lead { grid-area: lead; color: var(--ink-soft); font-size: 14px; line-height: 1.6; }
+.stage-status { grid-area: status; font-size: 13px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
+.stage-card.is-cleared .stage-status { color: var(--ok); }
+.stage-card.is-cleared .stage-status::before { content: '✓ '; }
+@media (max-width: 560px) {
+  .select { padding: 28px 16px; }
+  .stage-card { grid-template-columns: 1fr auto; grid-template-areas: 'num status' 'title title' 'lead lead'; padding: 14px 16px; }
+}
 
 /* ---------- Level screen ---------- */
 .level {
@@ -24,8 +32,6 @@
 }
 .level-head { grid-area: head; display: flex; align-items: center; gap: 16px; padding: 12px 20px; }
 .level-head h1 { font-size: 20px; margin: 0; }
-.back { border: none; background: none; color: var(--ink-soft); cursor: pointer; padding: 6px 0; }
-.back:hover { color: var(--accent); }
 .level-board { grid-area: board; min-height: 0; padding: 8px 16px; position: relative; }
 .level-side { grid-area: side; min-height: 0; overflow: auto; padding: 8px 20px 8px 0; display: grid; gap: 14px; align-content: start; }
 .level-log { display: none; } /* trace log arrives in plan 3 */
@@ -111,24 +117,6 @@
   50% { transform: translateY(-4px); }
 }
 
-/* ---------- Panels ---------- */
-.panel, .goals { background: var(--surface); border-radius: 20px; padding: 16px; box-shadow: var(--shadow); }
-.panel-head { display: flex; align-items: center; justify-content: space-between; }
-.panel h2, .goals h2 { font-size: 16px; margin: 0 0 10px; }
-.panel-note { color: var(--ink-soft); font-size: 14px; margin: 4px 0; }
-.slots { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-
-/* A field row: label on top, then its value or the octet boxes. The frame takes the field's colour. */
-.slot {
-  --kind: var(--line);
-  display: grid; gap: 6px; padding: 10px 12px; border: 2px solid var(--kind); border-radius: 12px;
-  background: color-mix(in srgb, var(--kind) 6%, white);
-}
-.slot.is-fixed { border-color: var(--line); background: #f6f7fd; }
-.slot-label { font-size: 12px; color: var(--ink-soft); display: flex; gap: 6px; align-items: baseline; }
-.slot-lock { margin-left: auto; font-size: 12px; color: var(--ink-soft); }
-.slot-value { font-weight: 700; font-variant-numeric: tabular-nums; }
-
 /* ---------- Octet boxes ---------- */
 .octets { display: inline-flex; align-items: baseline; flex-wrap: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; }
 .octet-cell { display: inline-flex; align-items: baseline; }
@@ -141,18 +129,7 @@
 }
 .octet.is-editable:focus { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--kind, var(--accent)) 30%, transparent); }
 .octet.is-editable[aria-invalid='true'] { border-color: var(--ng); background: color-mix(in srgb, var(--ng) 10%, white); color: var(--ng); }
-.slot .octets { font-size: 18px; }
 .bubble .octet.is-editable { padding: 0 2px; border-width: 1.5px; }
-
-.goals ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.goal { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #f6f7fd; }
-.goal-flow { font-weight: 700; font-variant-numeric: tabular-nums; }
-.goal-flow small { color: var(--ink-soft); font-weight: 500; white-space: nowrap; }
-.goal-status { font-size: 13px; color: var(--ink-soft); }
-.goal[data-met='true'] { background: color-mix(in srgb, var(--ok) 12%, white); }
-.goal[data-met='true'] .goal-status { color: var(--ok); font-weight: 700; }
-.goal[data-met='false'] .goal-status { color: var(--ng); font-weight: 700; }
-.goal-reason { font-size: 14px; line-height: 1.6; }
 
 [data-field='ip'] { --kind: var(--card-ip); }
 [data-field='mask'] { --kind: var(--card-mask); }
@@ -185,10 +162,11 @@
   .route-info { padding: 8px 12px; }
   .route-info h2 { display: none; }
   .level-side { padding: 10px 12px 16px; gap: 10px; border-top: 2px solid var(--line); }
-  /* The board's bubbles already hold every setting; the panel comes back, with large boxes, once a device is picked. */
-  .level-side > .panel { order: -1; padding: 12px; }
-  /* Full-size boxes for thumbs: the board's bubbles are drawn small on a phone. */
-  .slot .octet.is-editable { min-height: 36px; width: 3.4ch; font-size: 18px; }
+  .level.map .level-head .back-button { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+  .level.map .level-head h1 { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .level.map .map-progress { font-size: 13px; }
+  .level.map .map-progress-label { display: none; }
+  .level.map .level-head .level-num { display: none; }
 }
 
 /* ---------- Packets: an envelope that follows the route, again and again ---------- */
@@ -283,8 +261,6 @@
 @media (prefers-reduced-motion: reduce) { .board-link.is-live { animation: none; } }
 
 /* ---------- Map screen ---------- */
-.play-button { font: inherit; font-size: 22px; font-weight: 800; padding: 14px 44px; border-radius: 999px; border: 0; background: var(--accent); color: #fff; cursor: pointer; margin-top: 28px; }
-.play-button:hover { filter: brightness(1.08); }
 .map .level-head { flex-wrap: wrap; }
 .map-progress { margin: 0 auto 0 0; font-weight: 800; font-size: 16px; }
 .map .level-head button { font: inherit; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); cursor: pointer; }
@@ -317,13 +293,24 @@
 .guide-goal { margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; background: #eef0fb; font-weight: 800; font-size: 15px; }
 .hints h2 { font-size: 15px; }
 /* Piko's message sits on top of the guide until the player says OK. */
-.piko-note { margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; background: #f6f4ff; border: 2px solid var(--accent); animation: piko-in 260ms ease-out; }
-.piko-speaker { margin: 0; font-size: 13px; font-weight: 800; color: var(--accent); }
-.piko-note h2 { margin: 2px 0 4px; font-size: 18px; }
-.piko-note p { margin: 0; line-height: 1.7; font-size: 14px; }
-.piko-note button { font: inherit; font-weight: 700; margin-top: 10px; padding: 6px 20px; border-radius: 999px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
-@keyframes piko-in { from { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .piko-note { animation: none; } }
+.stage-clear { margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; background: #f6f4ff; border: 2px solid var(--accent); animation: clear-in 260ms ease-out; }
+.stage-clear h2 { margin: 0 0 4px; font-size: 18px; color: var(--accent); }
+.stage-clear p { margin: 0; line-height: 1.7; font-size: 14px; }
+.stage-clear-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.stage-clear button { font: inherit; font-weight: 700; padding: 6px 18px; border-radius: 999px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; }
+.stage-clear button.stage-next { background: var(--accent); color: #fff; }
+@keyframes clear-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .stage-clear { animation: none; } }
+.guide-lead { margin: 0 0 8px; font-size: 13px; line-height: 1.6; color: var(--ink-soft); }
+.level-head .level-num { margin-right: 8px; font-size: 0.8em; color: var(--accent); }
+
+/* The devices to set now: a slowly turning dashed ring and a small tag. */
+.target-ring { fill: none; stroke: var(--accent); stroke-width: 4; stroke-dasharray: 10 8; animation: target-march 1.2s linear infinite; pointer-events: none; }
+.board-device.is-target .device-body { stroke: var(--accent); stroke-width: 3.5; }
+.device-target rect { fill: var(--accent); }
+.device-target text { fill: #fff; font-size: 12px; font-weight: 800; }
+@keyframes target-march { to { stroke-dashoffset: -36; } }
+@media (prefers-reduced-motion: reduce) { .target-ring { animation: none; } }
 
 /* ---------- Review notebook: one page per setting met so far ---------- */
 .notebook-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }

@@ -4,18 +4,21 @@ import { ProgressSchema, type Progress, type World } from './schema';
 
 export const SAVE_KEY = 'hello-packet.save';
 
-export function saveProgress(p: Progress): void {
+/** Each stage keeps its own save. */
+export const stageSaveKey = (stage: string) => `${SAVE_KEY}.stage${stage}`;
+
+export function saveProgress(p: Progress, key = SAVE_KEY): void {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(p));
+    localStorage.setItem(key, JSON.stringify(p));
   } catch {
     // quota or privacy mode: play on without saving
   }
 }
 
 /** The saved progress, or a fresh start when there is none or it cannot be read. */
-export function loadProgress(world: World): Progress {
+export function loadProgress(world: World, key = SAVE_KEY): Progress {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(key);
     if (raw === null) return initialProgress(world);
     const parsed = ProgressSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return initialProgress(world);
@@ -27,9 +30,9 @@ export function loadProgress(world: World): Progress {
   }
 }
 
-export function clearProgress(): void {
+export function clearProgress(key = SAVE_KEY): void {
   try {
-    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(key);
   } catch {
     // nothing to clear
   }

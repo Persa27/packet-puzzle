@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { WorldSchema, type Progress } from '../../src/world/schema';
 import { areaNeighbours, simNetwork, visibleScene } from '../../src/world/scene';
 import { weaponFor } from '../../src/world/weapons';
+import { bubbleInfo } from '../../src/game/slots';
 import { fixtureWorld } from './fixture';
 
 const world = fixtureWorld();
@@ -78,5 +79,18 @@ describe('visibleScene', () => {
 describe('areaNeighbours', () => {
   it('lists the areas joined by a link', () => {
     expect(areaNeighbours(world, 'home').sort()).toEqual(['admin', 'next']);
+  });
+});
+
+describe('the bubbles of a scene', () => {
+  const gatewayLines = (p: Progress) =>
+    bubbleInfo(visibleScene(world, p), p.entries, 'pc2').flatMap((b) => b.lines.filter((l) => l.slot.field === 'gateway'));
+
+  it('leave out an empty gateway until the player can set gateways', () => {
+    expect(gatewayLines(progress())).toEqual([]);
+  });
+
+  it('show an empty gateway once the player can set gateways, so the gap is seen', () => {
+    expect(gatewayLines(progress({ weapons: ['gateway'] }))).toHaveLength(1);
   });
 });
